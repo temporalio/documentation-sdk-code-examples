@@ -10,6 +10,12 @@ import { logs } from '../platform/observability/logging/accumulate-logs';
 import { listRunning } from '../platform/observability/visibility/list';
 import { startWithSearchAttributes } from '../platform/observability/visibility/client';
 import { yourWorkflow } from '../platform/observability/visibility/workflows';
+import {
+  customBoolKey,
+  customDoubleKey,
+  customIntKey,
+  customKeywordListKey,
+} from '../platform/observability/visibility/search-attributes';
 import { tracedWorkflow } from '../platform/observability/tracing/workflows';
 import assert from 'assert';
 
@@ -216,21 +222,22 @@ describe('Observability', function () {
     });
 
     it('sets Search Attributes at start and upserts them in the Workflow', async () => {
-      const atStart = await startWithSearchAttributes(testEnv.client);
-      assert.deepEqual(atStart.CustomIntField, [2]);
-      assert.deepEqual(atStart.CustomBoolField, [true]);
-      const final = await testEnv.client.workflow.getHandle('search-attributes-example-0').result();
-      assert.deepEqual(final.CustomIntField, [3]);
-      assert.deepEqual(final.CustomDoubleField, [3.14]);
-      assert.equal(final.CustomBoolField, undefined);
+      assert.equal(await startWithSearchAttributes(testEnv.client), 2);
+      const { typedSearchAttributes } = await testEnv.client.workflow.getHandle('search-attributes-example-0').describe();
+      assert.equal(typedSearchAttributes.get(customIntKey), 3);
+      assert.equal(typedSearchAttributes.get(customDoubleKey), 3.14);
+      assert.equal(typedSearchAttributes.get(customBoolKey), undefined);
+      assert.deepEqual(typedSearchAttributes.get(customKeywordListKey), ['keywordA', 'keywordB']);
     });
 
-    it('removes a Search Attribute by setting it to an empty array', async () => {
-      const result = await testEnv.client.workflow.execute(yourWorkflow, {
+    it('removes a Search Attribute by setting it to null', async () => {
+      const handle = await testEnv.client.workflow.start(yourWorkflow, {
         taskQueue: 'search-attributes',
         workflowId: 'remove-search-attribute',
       });
-      assert.equal(result.CustomIntField, undefined);
+      await handle.result();
+      const { typedSearchAttributes } = await handle.describe();
+      assert.equal(typedSearchAttributes.get(customIntKey), undefined);
     });
   });
 

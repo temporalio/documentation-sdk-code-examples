@@ -1,24 +1,30 @@
-import { Client, WorkflowExecutionDescription } from '@temporalio/client';
+import { Client } from '@temporalio/client';
 import { example } from './workflows';
+import {
+  customBoolKey,
+  customDatetimeKey,
+  customIntKey,
+  customKeywordListKey,
+  customTextKey,
+} from './search-attributes';
 
-export async function startWithSearchAttributes(client: Client): Promise<WorkflowExecutionDescription['searchAttributes']> {
+export async function startWithSearchAttributes(client: Client): Promise<number | undefined> {
   // @@@SNIPSTART typescript-observability-set-search-attributes
   const handle = await client.workflow.start(example, {
     taskQueue: 'search-attributes',
     workflowId: 'search-attributes-example-0',
-    searchAttributes: {
-      CustomIntField: [2],
-      CustomKeywordListField: ['keywordA', 'keywordB'],
-      CustomBoolField: [true],
-      CustomDatetimeField: [new Date()],
-      CustomTextField: [
-        'String field is for text. When queried, it will be tokenized for partial match. StringTypeField cannot be used in Order By',
-      ],
-    },
+    typedSearchAttributes: [
+      { key: customIntKey, value: 2 },
+      { key: customKeywordListKey, value: ['keywordA', 'keywordB'] },
+      { key: customBoolKey, value: true },
+      { key: customDatetimeKey, value: new Date() },
+      { key: customTextKey, value: 'Text values are tokenized, so you can query them for a partial match.' },
+    ],
   });
 
-  const { searchAttributes } = await handle.describe();
+  const { typedSearchAttributes } = await handle.describe();
+  const customInt = typedSearchAttributes.get(customIntKey); // number | undefined
   // @@@SNIPEND
   await handle.result();
-  return searchAttributes;
+  return customInt;
 }

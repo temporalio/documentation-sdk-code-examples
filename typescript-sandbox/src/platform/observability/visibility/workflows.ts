@@ -1,28 +1,27 @@
-import { SearchAttributes, upsertSearchAttributes, workflowInfo } from '@temporalio/workflow';
+import { upsertSearchAttributes, workflowInfo } from '@temporalio/workflow';
+import { customBoolKey, customDoubleKey, customIntKey } from './search-attributes';
 
 // @@@SNIPSTART typescript-observability-upsert-search-attributes
-export async function example(): Promise<SearchAttributes> {
-  const customInt = (workflowInfo().searchAttributes.CustomIntField?.[0] as number) || 0;
-  upsertSearchAttributes({
-    // overwrite the existing CustomIntField: [2]
-    CustomIntField: [customInt + 1],
+export async function example(): Promise<void> {
+  const customInt = workflowInfo().typedSearchAttributes.get(customIntKey) ?? 0;
+  upsertSearchAttributes([
+    // overwrite the existing CustomIntField value of 2
+    { key: customIntKey, value: customInt + 1 },
 
-    // delete the existing CustomBoolField: [true]
-    CustomBoolField: [],
+    // remove the existing CustomBoolField
+    { key: customBoolKey, value: null },
 
     // add a new value
-    CustomDoubleField: [3.14],
-  });
-  return workflowInfo().searchAttributes;
+    { key: customDoubleKey, value: 3.14 },
+  ]);
 }
 // @@@SNIPEND
 
 // @@@SNIPSTART typescript-observability-remove-search-attribute
-export async function yourWorkflow(): Promise<SearchAttributes> {
-  upsertSearchAttributes({ CustomIntField: [1] });
+export async function yourWorkflow(): Promise<void> {
+  upsertSearchAttributes([{ key: customIntKey, value: 1 }]);
 
   // ... later, to remove:
-  upsertSearchAttributes({ CustomIntField: [] });
+  upsertSearchAttributes([{ key: customIntKey, value: null }]);
   // @@@SNIPEND
-  return workflowInfo().searchAttributes;
 }
