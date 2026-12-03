@@ -60,6 +60,10 @@ for _ in $(seq 1 60); do
 done
 temporal operator cluster health --address "localhost:$port" >/dev/null 2>&1 || fail "Temporal dev server didn't become healthy"
 
+# Samples load their connection settings from the environment configuration, so
+# point them at this run's dev server.
+export TEMPORAL_ADDRESS="localhost:$port"
+
 cd "$workdir"
 if [ "${SKIP_SETUP:-}" != "1" ]; then
   echo "== $name: setup"

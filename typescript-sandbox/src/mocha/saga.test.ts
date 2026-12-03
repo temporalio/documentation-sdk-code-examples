@@ -1,5 +1,6 @@
 import { TestWorkflowEnvironment } from '@temporalio/testing';
-import { WorkflowFailedError } from '@temporalio/client';
+import { ActivityFailure, CancelledFailure, WorkflowFailedError } from '@temporalio/client';
+import { Context } from '@temporalio/activity';
 import { ApplicationFailure } from '@temporalio/common';
 import { Worker } from '@temporalio/worker';
 import { after, before, describe, it } from 'mocha';
@@ -15,12 +16,27 @@ const req: OpenAccountRequest = {
   bankAccountId: 'bank-1',
 };
 
-// Records the order Activities run in. `failOn` names the forward step that fails.
-function recordingActivities(calls: string[], failOn?: string): typeof sagaActivities {
+// Records the order Activities run in. `failOn` names the steps and
+// compensations that fail. The step named in `hold` heartbeats until it's
+// canceled, and calls `onHold` when it starts.
+function recordingActivities(
+  calls: string[],
+  failOn: string | string[] = [],
+  hold?: string,
+  onHold?: () => void,
+): typeof sagaActivities {
+  const failing = Array.isArray(failOn) ? failOn : [failOn];
   const step = (name: string) => async () => {
     calls.push(name);
-    if (name === failOn) {
+    if (failing.includes(name)) {
       throw ApplicationFailure.nonRetryable(`${name} failed`);
+    }
+    if (name === hold) {
+      onHold?.();
+      for (;;) {
+        await Context.current().sleep(100);
+        Context.current().heartbeat();
+      }
     }
   };
   return {
@@ -45,15 +61,19 @@ describe('Saga design pattern', () => {
     await testEnv?.teardown();
   });
 
-  async function run(calls: string[], failOn?: string, workflowId = 'saga-test') {
-    const { client, nativeConnection } = testEnv;
-    const taskQueue = 'saga-test-' + workflowId;
-    const worker = await Worker.create({
-      connection: nativeConnection,
+  async function createWorker(taskQueue: string, activities: typeof sagaActivities) {
+    return Worker.create({
+      connection: testEnv.nativeConnection,
       taskQueue,
       workflowsPath: require.resolve('../design-patterns/saga/workflows'),
-      activities: recordingActivities(calls, failOn),
+      activities,
     });
+  }
+
+  async function run(calls: string[], failOn?: string | string[], workflowId = 'saga-test') {
+    const { client } = testEnv;
+    const taskQueue = 'saga-test-' + workflowId;
+    const worker = await createWorker(taskQueue, recordingActivities(calls, failOn));
     return worker.runUntil(client.workflow.execute(openAccount, { args: [req], workflowId, taskQueue }));
   }
 
@@ -88,5 +108,47 @@ describe('Saga design pattern', () => {
     const calls: string[] = [];
     await assert.rejects(run(calls, 'createAccount', 'saga-fail-first'), WorkflowFailedError);
     assert.deepEqual(calls, ['createAccount']);
+  });
+
+  it('keeps compensating when a compensation fails', async () => {
+    const calls: string[] = [];
+    await assert.rejects(
+      run(calls, ['addBankAccount', 'removeClient'], 'saga-fail-compensation'),
+      (err: unknown) =>
+        err instanceof WorkflowFailedError &&
+        err.cause instanceof ActivityFailure &&
+        err.cause.cause?.message === 'addBankAccount failed',
+    );
+    assert.deepEqual(calls.slice(-3), ['disconnectBankAccounts', 'removeClient', 'clearPostalAddresses']);
+  });
+
+  it('runs compensations when the Workflow is canceled', async () => {
+    const calls: string[] = [];
+    const taskQueue = 'saga-test-canceled';
+    let held!: () => void;
+    const started = new Promise<void>((resolve) => (held = resolve));
+    const worker = await createWorker(taskQueue, recordingActivities(calls, [], 'addBankAccount', () => held()));
+    await worker.runUntil(async () => {
+      const handle = await testEnv.client.workflow.start(openAccount, {
+        args: [req],
+        workflowId: 'saga-canceled',
+        taskQueue,
+      });
+      await started;
+      await handle.cancel();
+      await assert.rejects(
+        handle.result(),
+        (err: unknown) => err instanceof WorkflowFailedError && err.cause instanceof CancelledFailure,
+      );
+    });
+    assert.deepEqual(calls, [
+      'createAccount',
+      'addAddress',
+      'addClient',
+      'addBankAccount',
+      'disconnectBankAccounts',
+      'removeClient',
+      'clearPostalAddresses',
+    ]);
   });
 });
