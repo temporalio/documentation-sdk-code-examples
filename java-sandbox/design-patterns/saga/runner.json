@@ -1,0 +1,26 @@
+{
+  "pattern": "saga",
+  "language": "java",
+  "workdir": "java-sandbox/design-patterns/saga",
+  "files": [
+    "src/main/java/io/temporal/docs/designpatterns/saga/OpenAccountWorkflowImpl.java",
+    "src/main/java/io/temporal/docs/designpatterns/saga/OpenAccountWorkflow.java",
+    "src/main/java/io/temporal/docs/designpatterns/saga/AccountActivitiesImpl.java",
+    "src/main/java/io/temporal/docs/designpatterns/saga/AccountActivities.java",
+    "src/main/java/io/temporal/docs/designpatterns/saga/OpenAccountRequest.java",
+    "src/main/java/io/temporal/docs/designpatterns/saga/SagaWorker.java",
+    "src/main/java/io/temporal/docs/designpatterns/saga/SagaStarter.java"
+  ],
+  "setup": "mvn -q -B compile exec:help",
+  "worker": "mvn -B -o exec:java -Dexec.mainClass=io.temporal.docs.designpatterns.saga.SagaWorker",
+  "starter": "mvn -q -B -o exec:java -Dexec.mainClass=io.temporal.docs.designpatterns.saga.SagaStarter",
+  "expect": {
+    "status": "FAILED",
+    "output": [
+      "Compensation: disconnected bank accounts",
+      "Compensation: removed client",
+      "Compensation: cleared postal addresses",
+      "Workflow failed after compensating: Bank rejected account"
+    ]
+  }
+}

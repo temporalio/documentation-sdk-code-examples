@@ -1,9 +1,14 @@
+import { loadClientConnectConfig } from '@temporalio/envconfig';
 import { NativeConnection, Worker } from '@temporalio/worker';
 import * as activities from './activities';
 import { TASK_QUEUE } from './shared';
 
 async function run() {
-  const connection = await NativeConnection.connect({ address: 'localhost:7233' });
+  // Load connection settings from the environment configuration (TEMPORAL_ADDRESS,
+  // TEMPORAL_PROFILE, or the TOML config file). With nothing configured, it
+  // connects to a local dev server.
+  const config = loadClientConnectConfig();
+  const connection = await NativeConnection.connect(config.connectionOptions);
   try {
     const worker = await Worker.create({
       connection,

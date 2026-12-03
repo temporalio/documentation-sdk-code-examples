@@ -1,0 +1,24 @@
+{
+  "pattern": "saga",
+  "language": "python",
+  "workdir": "python-sandbox/design-patterns/saga",
+  "files": [
+    "workflows.py",
+    "activities.py",
+    "shared.py",
+    "worker.py",
+    "starter.py"
+  ],
+  "setup": "uv sync --frozen",
+  "worker": "uv run --frozen python worker.py",
+  "starter": "uv run --frozen python starter.py",
+  "expect": {
+    "status": "FAILED",
+    "output": [
+      "Compensation: disconnected bank accounts",
+      "Compensation: removed client",
+      "Compensation: cleared postal addresses",
+      "Workflow failed after compensating: Bank rejected account"
+    ]
+  }
+}

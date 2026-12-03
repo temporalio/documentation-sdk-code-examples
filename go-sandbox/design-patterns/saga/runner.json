@@ -1,0 +1,24 @@
+{
+  "pattern": "saga",
+  "language": "go",
+  "workdir": "go-sandbox",
+  "files": [
+    "design-patterns/saga/workflow.go",
+    "design-patterns/saga/activities.go",
+    "design-patterns/saga/shared.go",
+    "design-patterns/saga/worker/main.go",
+    "design-patterns/saga/starter/main.go"
+  ],
+  "setup": "go mod download && go build -o /dev/null ./design-patterns/saga/...",
+  "worker": "go run ./design-patterns/saga/worker",
+  "starter": "go run ./design-patterns/saga/starter",
+  "expect": {
+    "status": "FAILED",
+    "output": [
+      "Compensation: disconnected bank accounts",
+      "Compensation: removed client",
+      "Compensation: cleared postal addresses",
+      "Workflow failed after compensating: Bank rejected account"
+    ]
+  }
+}
