@@ -1,0 +1,38 @@
+// @@@SNIPSTART typescript-pattern-updatable-timer-helper
+import * as wf from '@temporalio/workflow';
+
+export class UpdatableTimer implements PromiseLike<void> {
+  deadlineUpdated = false;
+  #deadline: number;
+
+  constructor(deadline: number) {
+    this.#deadline = deadline;
+  }
+
+  private async run(): Promise<void> {
+    while (true) {
+      this.deadlineUpdated = false;
+      if (!(await wf.condition(() => this.deadlineUpdated, this.#deadline - Date.now()))) {
+        break; // Timer expired
+      }
+      // Timer was updated, loop to recalculate
+    }
+  }
+
+  then<TResult1 = void, TResult2 = never>(
+    onfulfilled?: (value: void) => TResult1 | PromiseLike<TResult1>,
+    onrejected?: (reason: any) => TResult2 | PromiseLike<TResult2>,
+  ): PromiseLike<TResult1 | TResult2> {
+    return this.run().then(onfulfilled, onrejected);
+  }
+
+  set deadline(value: number) {
+    this.#deadline = value;
+    this.deadlineUpdated = true;
+  }
+
+  get deadline(): number {
+    return this.#deadline;
+  }
+}
+// @@@SNIPEND
