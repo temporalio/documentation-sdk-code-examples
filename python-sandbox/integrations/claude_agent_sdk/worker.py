@@ -23,14 +23,12 @@ async def main() -> None:
     )
     # @@@SNIPEND
 
-    # @@@SNIPSTART python-claude-agent-sdk-worker
     worker = Worker(
         client,
         task_queue=TASK_QUEUE,
         workflows=[AskWorkflow, StreamingWorkflow],
         plugins=[plugin],
     )
-    # @@@SNIPEND
     await worker.run()
 
 
