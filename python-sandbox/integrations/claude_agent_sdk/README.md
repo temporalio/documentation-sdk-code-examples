@@ -6,11 +6,8 @@ cover each feature end to end.
 
 | File | Purpose |
 |---|---|
-| `workflows.py` | `AskWorkflow` asks Claude Code through `TemporalClaudeSDKClient`. `StreamingWorkflow` names a Workflow Stream topic in its query context. |
-| `connection_hooks.py` | `PublishStreamEvents` publishes stream events to that topic from the Worker. |
-| `connector.py` | `WorkspaceConnector` runs Claude Code in a working directory of its own for each Workflow. |
-| `default_worker.py` | Registers `AskWorkflow` with a default `ClaudeAgentSDKPlugin()`. |
-| `worker.py` | Registers both Workflows with a `ClaudeAgentSDKPlugin` that uses the custom connector and connection hooks. |
+| `workflows.py` | `AskWorkflow` asks Claude Code through `TemporalClaudeSDKClient`. |
+| `worker.py` | Registers `AskWorkflow` with `ClaudeAgentSDKPlugin()`. |
 | `scripted_api.py` | A scripted Anthropic API, so the tests run without an API key. |
 
 ## Run the tests
