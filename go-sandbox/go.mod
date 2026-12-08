@@ -12,6 +12,7 @@ require (
 	github.com/aws/aws-sdk-go-v2/config v1.33.10
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.114.3
 	github.com/openai/openai-go/v3 v3.97.0
+	github.com/sony/gobreaker/v2 v2.4.0
 	go.temporal.io/sdk/contrib/aws/s3driver v0.3.0
 	go.temporal.io/sdk/contrib/aws/s3driver/awssdkv2 v0.3.0
 	go.temporal.io/sdk/contrib/gcp/gcsdriver v0.2.0
