@@ -68,6 +68,7 @@
     "nanoid": "3.x",
     "nexus-rpc": "0.0.3",
     "openai": "^7.47.0",
+    "opossum": "^10.0.0",
     "protobufjs": "^8.8.1",
     "winston": "^3.19.0"
   },
@@ -78,6 +79,7 @@
     "@types/ejson": "^2.2.2",
     "@types/mocha": "10.x",
     "@types/node": "^22.9.1",
+    "@types/opossum": "^8.1.9",
     "@typescript-eslint/eslint-plugin": "^8.18.0",
     "@typescript-eslint/parser": "^8.18.0",
     "eslint": "^8.57.1",
