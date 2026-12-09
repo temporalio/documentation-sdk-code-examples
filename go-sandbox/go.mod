@@ -2,7 +2,7 @@ module my-org/quickstart
 
 go 1.26.0
 
-require go.temporal.io/sdk v1.51.0
+require go.temporal.io/sdk v1.52.0
 
 require github.com/uber-go/tally/v4 v4.1.1
 
@@ -172,7 +172,7 @@ require (
 	github.com/grpc-ecosystem/go-grpc-middleware/v2 v2.3.2 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.29.0 // indirect
 	github.com/nexus-rpc/nexus-proto-annotations v0.1.0 // indirect
-	github.com/nexus-rpc/sdk-go v0.7.0
+	github.com/nexus-rpc/sdk-go v0.8.0
 	github.com/robfig/cron v1.2.0 // indirect
 	github.com/stretchr/objx v0.5.3 // indirect
 	github.com/stretchr/testify v1.12.1
