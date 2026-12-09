@@ -3,9 +3,7 @@ use std::time::Duration;
 
 use nexus_rpc::service;
 use serde::{Deserialize, Serialize};
-use temporalio_client::{
-    Client, ClientOptions, Connection, ConnectionOptions, Url, WorkflowStartOptions,
-};
+use temporalio_client::{Client, ClientOptions, Connection, ConnectionOptions, Url};
 use temporalio_macros::{workflow, workflow_methods};
 use temporalio_sdk::{
     Runtime, Worker, WorkerOptions, WorkflowContext, WorkflowContextView, WorkflowResult,
@@ -53,16 +51,13 @@ impl GreetingHandlers {
     #[temporal_operation]
     async fn greet(
         &self,
-        ctx: NexusContext,
+        _ctx: NexusContext,
         client: TemporalNexusClient,
         input: GreetingInput,
     ) -> Result<TemporalOperationResult<String>, TemporalOperationError> {
+        let options = client.workflow_start_options(input.workflow_id).build();
         client
-            .start_workflow(
-                GreetingWorkflow::run,
-                input.name,
-                WorkflowStartOptions::new(ctx.info().task_queue.clone(), input.workflow_id).build(),
-            )
+            .start_workflow(GreetingWorkflow::run, input.name, options)
             .await
     }
 }
