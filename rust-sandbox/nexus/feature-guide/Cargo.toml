@@ -5,14 +5,16 @@ edition = "2024"
 
 [dependencies]
 futures = "0.3"
-temporalio-client = "1.2.0"
-temporalio-common = "1.2.0"
-temporalio-macros = "1.2.0"
-# Nexus Operations from a Workflow need the experimental feature.
-temporalio-sdk = { version = "1.2.0", features = ["experimental"] }
-temporalio-workflow = "1.2.0"
+nexus-rpc = "0.1.0"
+serde = { version = "1", features = ["derive"] }
+temporalio-client = "1.4.0"
+temporalio-common = "1.4.0"
+temporalio-macros = "1.4.0"
+# The typed Nexus client and handlers need the experimental feature.
+temporalio-sdk = { version = "1.4.0", features = ["experimental"] }
+temporalio-workflow = "1.4.0"
 tokio = { version = "1", features = ["full"] }
 
 [dev-dependencies]
-temporalio-sdk = { version = "1.2.0", features = ["experimental", "testing"] }
+temporalio-sdk = { version = "1.4.0", features = ["experimental", "testing"] }
 tonic = "0.14"

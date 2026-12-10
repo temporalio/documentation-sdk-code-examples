@@ -1,7 +1,7 @@
 //! Runs the "Nexus feature guide" Workflow against a local dev server.
 //!
-//! The Rust SDK can't host a Nexus handler, so the test points `my-endpoint` at a Task Queue
-//! that nobody polls and checks the Nexus Operation the Workflow schedules.
+//! This test checks the command sent by the untyped caller. It points `my-endpoint` at a Task
+//! Queue that nobody polls and inspects the scheduled Nexus Operation in Event History.
 //! Set TEMPORAL_CLI_PATH to use an installed Temporal CLI instead of downloading one.
 
 use std::time::Duration;
