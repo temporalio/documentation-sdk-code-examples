@@ -14,7 +14,8 @@ permissions:
   contents: read
 
 # Every check runs through report-failure.sh, which adds an error annotation and
-# a job summary section naming what failed and why.
+# a job summary section naming what failed and why. A failed job uploads those
+# sections, and the report job posts them as a PR comment.
 env:
   REPORT: ${{ github.workspace }}/.github/scripts/report-failure.sh
 
@@ -31,6 +32,13 @@ jobs:
         with:
           dotnet-version: "10.0.x"
       - run: $REPORT dotnet-sandbox dotnet build temporaliodotnethelloworld.sln --configuration Release
+      - name: Upload failure report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-failures-${{ github.job }}
+          path: ${{ runner.temp }}/ci-failures/
+          if-no-files-found: ignore
 
   go:
     name: Go
@@ -47,6 +55,13 @@ jobs:
       - run: $REPORT "go build" go build ./...
       # Compiles test files too, without running them
       - run: $REPORT "go vet" go vet ./...
+      - name: Upload failure report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-failures-${{ github.job }}
+          path: ${{ runner.temp }}/ci-failures/
+          if-no-files-found: ignore
 
   java:
     name: Java
@@ -75,6 +90,13 @@ jobs:
             echo "::endgroup::"
           done
           exit $status
+      - name: Upload failure report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-failures-${{ github.job }}
+          path: ${{ runner.temp }}/ci-failures/
+          if-no-files-found: ignore
 
   python:
     name: Python
@@ -88,6 +110,13 @@ jobs:
         with:
           python-version: "3.13"
       - run: $REPORT python-sandbox python -m compileall -q -x '/\.venv/' .
+      - name: Upload failure report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-failures-${{ github.job }}
+          path: ${{ runner.temp }}/ci-failures/
+          if-no-files-found: ignore
 
   php:
     name: PHP
@@ -109,6 +138,13 @@ jobs:
             "$REPORT" "php-sandbox/${f#./}" php -l "$f" || status=1
           done
           exit $status
+      - name: Upload failure report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-failures-${{ github.job }}
+          path: ${{ runner.temp }}/ci-failures/
+          if-no-files-found: ignore
 
   ruby:
     name: Ruby
@@ -134,6 +170,13 @@ jobs:
       - name: Test External Storage round trip
         working-directory: ruby-sandbox/best-practices/data-handling/external-storage
         run: $REPORT "external-storage integration test" bundle exec ruby integration_test.rb
+      - name: Upload failure report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-failures-${{ github.job }}
+          path: ${{ runner.temp }}/ci-failures/
+          if-no-files-found: ignore
 
   rust:
     name: Rust
@@ -169,6 +212,13 @@ jobs:
         run: $REPORT "rust-sandbox/external-storage (s3)" cargo check --manifest-path external-storage/Cargo.toml --all-targets --locked --features s3
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/rust-sandbox/target
+      - name: Upload failure report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-failures-${{ github.job }}
+          path: ${{ runner.temp }}/ci-failures/
+          if-no-files-found: ignore
 
   typescript:
     name: TypeScript
@@ -185,3 +235,36 @@ jobs:
           cache-dependency-path: typescript-sandbox/package-lock.json
       - run: $REPORT "npm ci" npm ci
       - run: $REPORT typescript-sandbox npx tsc --noEmit
+      - name: Upload failure report
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-failures-${{ github.job }}
+          path: ${{ runner.temp }}/ci-failures/
+          if-no-files-found: ignore
+
+  report:
+    name: Report failures on the PR
+    needs: [dotnet, go, java, python, php, ruby, rust, typescript]
+    # Skip runs that were cancelled, and PRs from forks, whose token can't comment.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ci-failures-*
+          path: ${{ runner.temp }}/ci-failures
+      - run: .github/scripts/post-failure-comment.sh "$RUNNER_TEMP/ci-failures"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          WORKFLOW_NAME: ${{ github.workflow }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          NEEDS_JSON: ${{ toJSON(needs) }}

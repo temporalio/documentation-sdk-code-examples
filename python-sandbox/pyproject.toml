@@ -1,0 +1,28 @@
+[project]
+name = "temporal-python-sandbox"
+version = "1.0.0"
+requires-python = ">=3.11"
+dependencies = [
+  "temporalio[aioboto3,cloud-run-worker-otel,lambda-worker-otel,opentelemetry,pydantic]>=1.38",
+  "aiohttp>=3.9",
+  "bedrock-agentcore>=1.0",
+  "cramjam>=2.8",
+  "openai>=1.0",
+  "opentelemetry-exporter-otlp-proto-http>=1.26",
+  "requests>=2.31",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "pytest-asyncio>=0.24",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+# design-patterns/ and cloud-quickstarts/ samples are their own uv projects
+# with their own dependencies; test them from their own folders.
+norecursedirs = [".*", "__pycache__", "design-patterns", "cloud-quickstarts"]
+asyncio_default_fixture_loop_scope = "function"

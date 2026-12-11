@@ -56,10 +56,15 @@ class DownstreamRateLimitingPatternTest {
       port = socket.getLocalPort();
     }
     target = "127.0.0.1:" + port;
+    // One partition per Task Queue. DescribeTaskQueue lists only the root partition's
+    // pollers, and with several partitions a Worker polling another partition can stay
+    // unlisted for close to a minute, so startRateLimitedWorkers would time out.
     devServer =
         new ProcessBuilder(
                 "temporal", "server", "start-dev", "--ip", "127.0.0.1", "--port",
-                String.valueOf(port), "--headless", "--log-level", "error")
+                String.valueOf(port), "--headless", "--log-level", "error",
+                "--dynamic-config-value", "matching.numTaskqueueReadPartitions=1",
+                "--dynamic-config-value", "matching.numTaskqueueWritePartitions=1")
             .redirectOutput(ProcessBuilder.Redirect.DISCARD)
             .redirectError(ProcessBuilder.Redirect.DISCARD)
             .start();

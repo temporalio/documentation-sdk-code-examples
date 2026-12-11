@@ -132,8 +132,9 @@ class ObservabilityTest < Minitest::Test
     end
     lines = log.string.lines.grep(/Some log abc/)
     # The Workflow logger adds Workflow details; the Activity logger adds Activity details.
-    assert(lines.any? { |l| l.include?('workflow_type: "LoggingWorkflow"') && !l.include?('activity_type') }, log.string)
-    assert(lines.any? { |l| l.include?('activity_type: "LoggingActivity"') }, log.string)
+    # Hash#inspect prints key: "v" on Ruby 3.4+ and :key=>"v" before.
+    assert(lines.any? { |l| l.match?(/workflow_type(: |=>)"LoggingWorkflow"/) && !l.include?('activity_type') }, log.string)
+    assert(lines.any? { |l| l.match?(/activity_type(: |=>)"LoggingActivity"/) }, log.string)
   end
 
   def test_list_workflows

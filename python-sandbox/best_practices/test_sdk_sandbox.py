@@ -1,6 +1,7 @@
 import asyncio
 import datetime
 import uuid
+import warnings
 
 import pytest
 import pytest_asyncio
@@ -11,6 +12,7 @@ from sdk_sandbox import notification_workflow, workers
 from sdk_sandbox.passthrough_workflow import MyWorkflow
 from sdk_sandbox.unrestricted_block import UnrestrictedBlockWorkflow
 from sdk_sandbox.unsandboxed_workflow import UnsandboxedWorkflow
+from sdk_sandbox_unintentional_import import UnintentionalImportWorkflow
 
 pytestmark = pytest.mark.asyncio
 TODAY = datetime.date.today().isoformat()
@@ -48,10 +50,26 @@ async def test_notification_policy_workflow_and_worker(env):
         env.client, task_queue=str(uuid.uuid4()), workflows=[notification_workflow.MyWorkflow]
     )
     assert await execute(env, worker, notification_workflow.MyWorkflow.run, "Temporal") == "Hello, Temporal!"
-    # WARN_ON_UNINTENTIONAL_PASSTHROUGH warns about modules that weren't passed through.
+
+    # MyWorkflow passes pydantic through on purpose, so the Worker's
+    # WARN_ON_UNINTENTIONAL_PASSTHROUGH policy has nothing to warn about.
     worker = workers.notification_policy_worker(env.client, str(uuid.uuid4()))
-    with pytest.warns(UserWarning, match="was not intentionally passed through"):
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always")
         assert await execute(env, worker, MyWorkflow.run, "Temporal") == "Hello, Temporal!"
+    assert not [w for w in caught if "was not intentionally passed through" in str(w.message)]
+
+    # The same policy warns about a Workflow that imports a module without passing
+    # it through. Reuse the sample Worker's sandbox runner for that Workflow.
+    # A Worker registers its task queue when it's created, so give the copy its own.
+    config = workers.notification_policy_worker(env.client, str(uuid.uuid4())).config()
+    config["workflows"] = [UnintentionalImportWorkflow]
+    config["task_queue"] = str(uuid.uuid4())
+    worker = Worker(**config)
+    with pytest.warns(UserWarning, match=r"Module sdk_sandbox(\.unrestricted_block)? was not intentionally passed through"):
+        assert await execute(env, worker, UnintentionalImportWorkflow.run, "Temporal") == (
+            "Hello, Temporal! (sdk_sandbox.unrestricted_block)"
+        )
 
 
 async def test_unrestricting_a_member(env):

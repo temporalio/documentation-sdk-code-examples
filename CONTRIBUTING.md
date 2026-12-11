@@ -3,9 +3,10 @@
 This repo holds standalone SDK sample projects that get pulled into pages on
 [docs.temporal.io](https://docs.temporal.io) via a snippet-extraction tool
 ("Snipsync"). Each language lives in its own top-level `*-sandbox/` folder and is
-otherwise independent — there's no shared build tooling. A compile-only CI check
-runs on every PR (see [CI checks](#ci-checks)), but it doesn't run tests, so
-local validation is still required and must be reported in the PR description.
+otherwise independent — there's no shared build tooling. CI compiles every
+sandbox and runs every sample's tests on each PR (see [CI checks](#ci-checks)),
+but local validation is still required and must be reported in the PR
+description.
 
 ## Repo layout
 
@@ -68,8 +69,8 @@ e.g. `java-s3-driver-create` (see
 
 ## Testing/validation per language
 
-CI doesn't run tests — run these locally before opening a PR, and list the
-commands you ran in the PR description:
+Run these locally before opening a PR, and list the commands you ran in the PR
+description:
 
 | Language | Commands |
 |---|---|
@@ -100,17 +101,42 @@ check.
 | Rust | `cargo check --all-targets --locked` (stable, with `protoc`) |
 | TypeScript | `npm ci`, `npx tsc --noEmit` (version from `.nvmrc`) |
 
-CI compiles test files but never runs tests, and Python/Ruby only get a syntax
-check. Keep Java code at Java 21 or lower, and commit updated lockfiles
+This check only compiles code (Python and Ruby only get a syntax check); the
+**Unit tests** workflow below runs the tests. Keep Java code at Java 21 or lower, and commit updated lockfiles
 (`Cargo.lock`, `package-lock.json`) with any dependency change, since CI uses
 `--locked` and `npm ci`. If you add a new sandbox folder or a Java module that
 needs different settings, update the workflow in the same PR.
 
 When a check fails, the run's **Summary** page lists each failing module or file
 with the error lines from its output, and the same errors appear as annotations
-on the PR's **Checks** tab. Each check runs through
+on the PR's **Checks** tab. Both workflows (Compile check and Unit tests) also
+post a PR comment with those errors, one comment per workflow, updated on each
+run until every job passes. Each check runs through
 [.github/scripts/report-failure.sh](.github/scripts/report-failure.sh); wrap any
-new check in the workflow the same way.
+new check in the workflow the same way, and end any new job with the
+**Upload failure report** step and add it to the report job's `needs`.
+
+The **Unit tests** workflow ([.github/workflows/run-tests.yml](.github/workflows/run-tests.yml))
+also runs on every PR and every push to `main`, with one job per language. Each
+job installs the Temporal CLI, which the SDK test environments use to start a
+dev server.
+
+| Job | What it runs |
+|---|---|
+| .NET | `dotnet test temporaliodotnethelloworld.sln` |
+| Go | `go test ./...` |
+| Java | `mvn -B -f <module>/pom.xml test -Dmaven.compiler.release=21` for each `*/pom.xml` |
+| Python | `uv run --frozen pytest -q` in `python-sandbox/` and in each `*/*/pyproject.toml` project |
+| PHP | every `test.sh` and `test.php` script, with RoadRunner from `vendor/bin/rr get` |
+| Ruby | `bundle exec ruby -Itest test/<file>` for each `*/test/*_test.rb`, from its sample folder |
+| Rust | `cargo test --locked` for each crate |
+| TypeScript | `npm ci`, `npm test` |
+
+Tests that need cloud credentials (for example, S3 round trips) skip themselves.
+A new sample's tests run automatically as long as they follow its language's
+layout above. The top-level Python samples share
+[python-sandbox/pyproject.toml](python-sandbox/pyproject.toml): add new
+dependencies there and run `uv lock`.
 
 ## Pull requests
 
