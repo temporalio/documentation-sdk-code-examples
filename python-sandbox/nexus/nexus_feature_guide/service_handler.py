@@ -20,7 +20,6 @@ class MyNexusServiceHandler:
     @nexus.temporal_operation
     async def echo(
         self,
-        _ctx: nexus.TemporalStartOperationContext,
         client: nexus.TemporalNexusClient,
         input: EchoInput,
     ) -> nexus.TemporalOperationResult[EchoOutput]:
@@ -29,7 +28,6 @@ class MyNexusServiceHandler:
     @nexus.temporal_operation
     async def hello(
         self,
-        _ctx: nexus.TemporalStartOperationContext,
         client: nexus.TemporalNexusClient,
         input: HelloInput,
     ) -> nexus.TemporalOperationResult[HelloOutput]:
@@ -42,7 +40,6 @@ class MyNexusServiceHandler:
     @nexus.temporal_operation
     async def hello_with_args(
         self,
-        _ctx: nexus.TemporalStartOperationContext,
         client: nexus.TemporalNexusClient,
         input: HelloInput,
     ) -> nexus.TemporalOperationResult[HelloOutput]:

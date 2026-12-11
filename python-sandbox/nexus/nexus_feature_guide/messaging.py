@@ -51,7 +51,6 @@ class NexusGreetingServiceHandler:
     @nexus.temporal_operation
     async def approve(
         self,
-        _ctx: nexus.TemporalStartOperationContext,
         client: nexus.TemporalNexusClient,
         input: ApproveInput,
     ) -> nexus.TemporalOperationResult[ApproveOutput]:
