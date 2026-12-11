@@ -200,6 +200,12 @@ jobs:
     defaults:
       run:
         working-directory: rust-sandbox
+    env:
+      # No debug info in test builds: it is most of what the compiler and linker
+      # write, and of what the cache stores. Assertion failures and panics still
+      # report their file and line.
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
@@ -208,9 +214,25 @@ jobs:
       - uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3.0.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
+      # rust-cache keeps only the compiled dependencies of the crates it is told
+      # about, so list every sample crate, each pointing at the shared target
+      # directory. Otherwise dependencies that only some samples use are dropped
+      # from the cache and rebuilt on every run.
+      - name: List crates for the cache
+        id: crates
+        run: |
+          {
+            echo 'workspaces<<EOF'
+            for manifest in Cargo.toml */Cargo.toml */*/Cargo.toml; do
+              [ -f "$manifest" ] || continue
+              dir="$(dirname "$manifest")"
+              echo "rust-sandbox/${dir#.} -> $(realpath -m --relative-to="$dir" target)"
+            done
+            echo 'EOF'
+          } >> "$GITHUB_OUTPUT"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: rust-sandbox
+          workspaces: ${{ steps.crates.outputs.workspaces }}
       - name: Install Temporal CLI
         uses: temporalio/setup-temporal@1059a504f87e7fa2f385e3fa40d1aa7e62f1c6ca # v0
       - run: echo "TEMPORAL_CLI_PATH=$(command -v temporal)" >> "$GITHUB_ENV"
