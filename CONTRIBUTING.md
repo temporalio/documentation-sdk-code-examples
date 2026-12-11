@@ -109,9 +109,12 @@ needs different settings, update the workflow in the same PR.
 
 When a check fails, the run's **Summary** page lists each failing module or file
 with the error lines from its output, and the same errors appear as annotations
-on the PR's **Checks** tab. Each check runs through
+on the PR's **Checks** tab. Both workflows (Compile check and Unit tests) also
+post a PR comment with those errors, one comment per workflow, updated on each
+run until every job passes. Each check runs through
 [.github/scripts/report-failure.sh](.github/scripts/report-failure.sh); wrap any
-new check in the workflow the same way.
+new check in the workflow the same way, and end any new job with the
+**Upload failure report** step and add it to the report job's `needs`.
 
 The **Unit tests** workflow ([.github/workflows/run-tests.yml](.github/workflows/run-tests.yml))
 also runs on every PR and every push to `main`, with one job per language. Each
