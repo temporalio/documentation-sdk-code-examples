@@ -106,6 +106,12 @@ check. Keep Java code at Java 21 or lower, and commit updated lockfiles
 `--locked` and `npm ci`. If you add a new sandbox folder or a Java module that
 needs different settings, update the workflow in the same PR.
 
+When a check fails, the run's **Summary** page lists each failing module or file
+with the error lines from its output, and the same errors appear as annotations
+on the PR's **Checks** tab. Each check runs through
+[.github/scripts/report-failure.sh](.github/scripts/report-failure.sh); wrap any
+new check in the workflow the same way.
+
 ## Pull requests
 
 - Branch name: `docs/<short-sample-name>`.

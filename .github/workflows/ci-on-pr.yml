@@ -13,6 +13,11 @@ concurrency:
 permissions:
   contents: read
 
+# Every check runs through report-failure.sh, which adds an error annotation and
+# a job summary section naming what failed and why.
+env:
+  REPORT: ${{ github.workspace }}/.github/scripts/report-failure.sh
+
 jobs:
   dotnet:
     name: .NET
@@ -25,7 +30,7 @@ jobs:
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
         with:
           dotnet-version: "10.0.x"
-      - run: dotnet build temporaliodotnethelloworld.sln --configuration Release
+      - run: $REPORT dotnet-sandbox dotnet build temporaliodotnethelloworld.sln --configuration Release
 
   go:
     name: Go
@@ -39,9 +44,9 @@ jobs:
         with:
           go-version-file: go-sandbox/go.mod
           cache-dependency-path: go-sandbox/go.sum
-      - run: go build ./...
+      - run: $REPORT "go build" go build ./...
       # Compiles test files too, without running them
-      - run: go vet ./...
+      - run: $REPORT "go vet" go vet ./...
 
   java:
     name: Java
@@ -66,7 +71,7 @@ jobs:
           status=0
           for pom in */pom.xml */*/pom.xml; do
             echo "::group::${pom%/pom.xml}"
-            mvn -B -f "$pom" test-compile -Dmaven.compiler.release=21 || status=1
+            "$REPORT" "java-sandbox/${pom%/pom.xml}" mvn -B -f "$pom" test-compile -Dmaven.compiler.release=21 || status=1
             echo "::endgroup::"
           done
           exit $status
@@ -82,7 +87,7 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: "3.13"
-      - run: python -m compileall -q -x '/\.venv/' .
+      - run: $REPORT python-sandbox python -m compileall -q -x '/\.venv/' .
 
   php:
     name: PHP
@@ -96,12 +101,12 @@ jobs:
         with:
           php-version: "8.5"
           tools: composer
-      - run: composer validate --no-check-publish
-      - run: composer install --no-interaction --no-progress
+      - run: $REPORT "composer validate" composer validate --no-check-publish
+      - run: $REPORT "composer install" composer install --no-interaction --no-progress
       - run: |
           status=0
           for f in $(find . -path ./vendor -prune -o -name '*.php' -print); do
-            php -l "$f" || status=1
+            "$REPORT" "php-sandbox/${f#./}" php -l "$f" || status=1
           done
           exit $status
 
@@ -119,16 +124,16 @@ jobs:
       - run: |
           status=0
           for f in $(find . -name '*.rb'); do
-            ruby -wc "$f" || status=1
+            "$REPORT" "ruby-sandbox/${f#./}" ruby -wc "$f" || status=1
           done
           exit $status
 
       - name: Install External Storage sample dependencies
         working-directory: ruby-sandbox/best-practices/data-handling/external-storage
-        run: bundle install
+        run: $REPORT "external-storage bundle install" bundle install
       - name: Test External Storage round trip
         working-directory: ruby-sandbox/best-practices/data-handling/external-storage
-        run: bundle exec ruby integration_test.rb
+        run: $REPORT "external-storage integration test" bundle exec ruby integration_test.rb
 
   rust:
     name: Rust
@@ -150,16 +155,18 @@ jobs:
       # Each sample is its own crate (the root crate, quickstart/, workflows/<page>/, activities/<page>/).
       # They share one target directory so dependencies compile once.
       - run: |
+          status=0
           for manifest in Cargo.toml */Cargo.toml */*/Cargo.toml; do
             [ -f "$manifest" ] || continue
             echo "::group::$manifest"
-            cargo check --all-targets --locked --manifest-path "$manifest"
+            "$REPORT" "rust-sandbox/$manifest" cargo check --all-targets --locked --manifest-path "$manifest" || status=1
             echo "::endgroup::"
           done
+          exit $status
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/rust-sandbox/target
       - name: Compile Rust External Storage samples
-        run: cargo check --manifest-path external-storage/Cargo.toml --all-targets --locked --features s3
+        run: $REPORT "rust-sandbox/external-storage (s3)" cargo check --manifest-path external-storage/Cargo.toml --all-targets --locked --features s3
         env:
           CARGO_TARGET_DIR: ${{ github.workspace }}/rust-sandbox/target
 
@@ -176,5 +183,5 @@ jobs:
           node-version-file: typescript-sandbox/.nvmrc
           cache: npm
           cache-dependency-path: typescript-sandbox/package-lock.json
-      - run: npm ci
-      - run: npx tsc --noEmit
+      - run: $REPORT "npm ci" npm ci
+      - run: $REPORT typescript-sandbox npx tsc --noEmit
