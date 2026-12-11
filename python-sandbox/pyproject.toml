@@ -3,7 +3,7 @@ name = "temporal-python-sandbox"
 version = "1.0.0"
 requires-python = ">=3.11"
 dependencies = [
-  "temporalio[aioboto3,cloud-run-worker-otel,lambda-worker-otel,opentelemetry,pydantic]>=1.37",
+  "temporalio[aioboto3,cloud-run-worker-otel,lambda-worker-otel,opentelemetry,pydantic]>=1.38",
   "aiohttp>=3.9",
   "bedrock-agentcore>=1.0",
   "cramjam>=2.8",

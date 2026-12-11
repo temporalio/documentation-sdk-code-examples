@@ -101,13 +101,25 @@ jobs:
       # The top-level samples share python-sandbox/pyproject.toml; the
       # cloud-quickstarts and design-patterns samples are their own projects.
       # pytest exits 5 when a project has no tests.
+      #
+      # A test that awaits a Workflow whose task keeps failing waits forever, so:
+      # - pytest-timeout (added for this run only, not to the lockfiles) fails any
+      #   test that runs over 2 minutes, with a traceback showing where it hung,
+      #   and the remaining tests still run.
+      # - timeout stops a whole project after 10 minutes in case something hangs
+      #   outside a test, such as a fixture's teardown. SIGINT makes pytest print
+      #   where it stopped.
       - run: |
           status=0
           for project in pyproject.toml */*/pyproject.toml; do
             dir="$(dirname "$project")"
             echo "::group::$dir"
             code=0
-            (cd "$dir" && uv run --frozen pytest -q) || code=$?
+            (cd "$dir" && timeout --signal=INT --kill-after=30s 10m \
+              uv run --frozen --with pytest-timeout pytest -q --timeout=120) || code=$?
+            if [ "$code" -eq 124 ]; then
+              echo "::error title=Python tests timed out::$dir ran longer than 10 minutes"
+            fi
             [ "$code" -eq 0 ] || [ "$code" -eq 5 ] || status=1
             echo "::endgroup::"
           done
