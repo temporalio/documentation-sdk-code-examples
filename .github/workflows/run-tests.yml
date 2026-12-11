@@ -1,0 +1,236 @@
+name: Unit tests
+
+# Runs every sample's tests in each sandbox. Most tests start a Temporal dev
+# server or test server through the SDK's testing package, so each job installs
+# the Temporal CLI and points TEMPORAL_CLI_PATH at it (the Ruby and Rust tests
+# use it instead of downloading the server).
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dotnet:
+    name: .NET
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: dotnet-sandbox
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+        with:
+          dotnet-version: "10.0.x"
+      - name: Install Temporal CLI
+        uses: temporalio/setup-temporal@1059a504f87e7fa2f385e3fa40d1aa7e62f1c6ca # v0
+      - run: dotnet test temporaliodotnethelloworld.sln
+
+  go:
+    name: Go
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: go-sandbox
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version-file: go-sandbox/go.mod
+          cache-dependency-path: go-sandbox/go.sum
+      - name: Install Temporal CLI
+        uses: temporalio/setup-temporal@1059a504f87e7fa2f385e3fa40d1aa7e62f1c6ca # v0
+      - run: go test ./...
+
+  java:
+    name: Java
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: java-sandbox
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          cache-dependency-path: |
+            java-sandbox/*/pom.xml
+            java-sandbox/*/*/pom.xml
+      - name: Install Temporal CLI
+        uses: temporalio/setup-temporal@1059a504f87e7fa2f385e3fa40d1aa7e62f1c6ca # v0
+      # Each subfolder is its own Maven module with no parent POM, so test
+      # them one at a time.
+      - run: |
+          shopt -s nullglob
+          status=0
+          for pom in */pom.xml */*/pom.xml; do
+            echo "::group::${pom%/pom.xml}"
+            mvn -B -f "$pom" test -Dmaven.compiler.release=21 || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+  python:
+    name: Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: python-sandbox
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+      - run: python -m pip install uv
+      - name: Install Temporal CLI
+        uses: temporalio/setup-temporal@1059a504f87e7fa2f385e3fa40d1aa7e62f1c6ca # v0
+      # The top-level samples share python-sandbox/pyproject.toml; the
+      # cloud-quickstarts and design-patterns samples are their own projects.
+      # pytest exits 5 when a project has no tests.
+      - run: |
+          status=0
+          for project in pyproject.toml */*/pyproject.toml; do
+            dir="$(dirname "$project")"
+            echo "::group::$dir"
+            code=0
+            (cd "$dir" && uv run --frozen pytest -q) || code=$?
+            [ "$code" -eq 0 ] || [ "$code" -eq 5 ] || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+  php:
+    name: PHP
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: php-sandbox
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.5"
+          tools: composer
+      - name: Install Temporal CLI
+        uses: temporalio/setup-temporal@1059a504f87e7fa2f385e3fa40d1aa7e62f1c6ca # v0
+      - run: composer install --no-interaction --no-progress
+      # The test.sh scripts run the Workers under RoadRunner at php-sandbox/rr,
+      # and the testing-suite script also needs jq and xmllint.
+      - name: Install RoadRunner
+        run: ./vendor/bin/rr get --no-interaction
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - run: command -v xmllint || sudo apt-get install -y libxml2-utils
+      # Each test.sh starts its own dev server on the same port, so run them one
+      # at a time. The test.php scripts need no server.
+      - run: |
+          status=0
+          for t in $(find . -path ./vendor -prune -o \( -name test.sh -o -name test.php \) -print | sort); do
+            echo "::group::$t"
+            case "$t" in
+              *.sh) bash "$t" || status=1 ;;
+              *.php) php "$t" || status=1 ;;
+            esac
+            echo "::endgroup::"
+          done
+          exit $status
+
+  ruby:
+    name: Ruby
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ruby-sandbox
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: ruby/setup-ruby@b3aaceaef7e0ee231b499e7b5f49c03fc1d32199 # v1.338.0
+        with:
+          ruby-version: "3.3"
+          bundler-cache: true
+          working-directory: ruby-sandbox
+      - name: Install Temporal CLI
+        uses: temporalio/setup-temporal@1059a504f87e7fa2f385e3fa40d1aa7e62f1c6ca # v0
+      - run: echo "TEMPORAL_CLI_PATH=$(command -v temporal)" >> "$GITHUB_ENV"
+      # Each sample keeps its tests in <sample>/test/ and loads its code with
+      # require_relative, so run each file from its sample folder. The
+      # external-storage sample has its own Gemfile and runs in ci-on-pr.yml.
+      # vendor/ holds the gems that bundler-cache installs.
+      - run: |
+          status=0
+          for f in $(find . -path ./vendor -prune -o -path '*/test/*_test.rb' -print | sort); do
+            sample="$(dirname "$(dirname "$f")")"
+            echo "::group::$f"
+            (cd "$sample" && BUNDLE_GEMFILE="$GITHUB_WORKSPACE/ruby-sandbox/Gemfile" bundle exec ruby -Itest "test/$(basename "$f")") || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+
+  rust:
+    name: Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: rust-sandbox
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3.0.0
+        with:
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: rust-sandbox
+      - name: Install Temporal CLI
+        uses: temporalio/setup-temporal@1059a504f87e7fa2f385e3fa40d1aa7e62f1c6ca # v0
+      - run: echo "TEMPORAL_CLI_PATH=$(command -v temporal)" >> "$GITHUB_ENV"
+      # Each sample is its own crate. They share one target directory so
+      # dependencies compile once.
+      - run: |
+          status=0
+          for manifest in Cargo.toml */Cargo.toml */*/Cargo.toml; do
+            [ -f "$manifest" ] || continue
+            echo "::group::$manifest"
+            cargo test --locked --manifest-path "$manifest" || status=1
+            echo "::endgroup::"
+          done
+          exit $status
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/rust-sandbox/target
+
+  typescript:
+    name: TypeScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: typescript-sandbox
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: typescript-sandbox/.nvmrc
+          cache: npm
+          cache-dependency-path: typescript-sandbox/package-lock.json
+      - name: Install Temporal CLI
+        uses: temporalio/setup-temporal@1059a504f87e7fa2f385e3fa40d1aa7e62f1c6ca # v0
+      - run: npm ci
+      - run: npm test

@@ -11,11 +11,13 @@ Standalone SDK sample projects, one per language folder (`go-sandbox/`,
 pages via Snipsync snippet markers. Folders are independent — don't add
 cross-language shared tooling.
 
-**CI is compile-only.** `.github/workflows/ci-on-pr.yml` runs one job per
-language on every PR (all jobs, regardless of which folder changed). It compiles
-code and test files but never runs tests, and Python/Ruby only get a syntax
-check. Passing CI is not validation — local commands are still required and must
-be reported in the PR description.
+**CI compiles and tests every sandbox.** On every PR, two workflows run one job
+per language, regardless of which folder changed:
+`.github/workflows/ci-on-pr.yml` compiles code and test files (Python/Ruby only
+get a syntax check), and `.github/workflows/run-tests.yml` runs every sample's
+tests. Put new tests where that workflow finds them (see
+[CONTRIBUTING.md](CONTRIBUTING.md#ci-checks)). Local commands are still required
+and must be reported in the PR description.
 
 ## Rules
 
@@ -49,6 +51,8 @@ be reported in the PR description.
 - Keep CI green: Java code must compile at release 21; commit `Cargo.lock` /
   `package-lock.json` with dependency changes (CI uses `--locked` / `npm ci`);
   if you add a sandbox folder or a Java module needing different settings,
-  update `ci-on-pr.yml` in the same PR.
+  update `ci-on-pr.yml` and `run-tests.yml` in the same PR. Add dependencies
+  for the top-level Python samples to `python-sandbox/pyproject.toml` and
+  commit the updated `uv.lock`.
 - Branch as `docs/<short-sample-name>`. If there's a companion PR in the
   `documentation` repo, mention it in this repo's PR description.
