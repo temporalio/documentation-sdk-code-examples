@@ -37,7 +37,16 @@ func TestRateLimitingTestSuite(t *testing.T) {
 }
 
 func (s *RateLimitingTestSuite) SetupSuite() {
-	opts := testsuite.DevServerOptions{LogLevel: "error"}
+	opts := testsuite.DevServerOptions{
+		LogLevel: "error",
+		// One partition per Task Queue. DescribeTaskQueue lists only the root partition's
+		// pollers, and with several partitions a Worker polling another partition can stay
+		// unlisted for close to a minute, so the wait for every Worker to poll would time out.
+		ExtraArgs: []string{
+			"--dynamic-config-value", "matching.numTaskqueueReadPartitions=1",
+			"--dynamic-config-value", "matching.numTaskqueueWritePartitions=1",
+		},
+	}
 	// Use the installed Temporal CLI when there is one, instead of downloading it.
 	if path, err := exec.LookPath("temporal"); err == nil {
 		opts.ExistingPath = path
