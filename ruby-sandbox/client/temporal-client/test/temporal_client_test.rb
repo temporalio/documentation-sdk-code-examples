@@ -63,8 +63,9 @@ class TemporalClientTest < Minitest::Test
   def test_load_from_file
     out = run_program('load_from_file.rb')
     assert_includes out, 'Address: localhost:7233'
-    assert_includes out, '"my-custom-header" => "development-value"'
-    assert_includes out, '"trace-id" => "dev-trace-123"'
+    # Hash#inspect prints "k" => "v" on Ruby 3.4+ and "k"=>"v" before.
+    assert_match(/"my-custom-header" ?=> ?"development-value"/, out)
+    assert_match(/"trace-id" ?=> ?"dev-trace-123"/, out)
     assert_includes out, '✅ Successfully verified connection to Temporal server!'
   end
 
