@@ -10,14 +10,15 @@ RR=../../rr
 PORT=${TEMPORAL_TEST_PORT:-7299}
 export TEMPORAL_ADDRESS="127.0.0.1:$PORT"
 export RR_RPC_PORT=${RR_RPC_PORT:-6099}
+export RR_RPC_PORT_2=$((RR_RPC_PORT + 1))
 LOG=$(mktemp -d)
 TQ=child-workflows
 
 temporal server start-dev --headless --port "$PORT" --ui-port $((PORT + 1000)) >"$LOG/server.log" 2>&1 &
 SERVER=$!
-RR_PID=
+PIDS=()
 cleanup() {
-  [ -n "$RR_PID" ] && kill "$RR_PID" 2>/dev/null || true
+  for p in "${PIDS[@]}"; do kill "$p" 2>/dev/null || true; done
   kill "$SERVER" 2>/dev/null || true
   wait 2>/dev/null || true
 }
@@ -26,7 +27,9 @@ trap cleanup EXIT
 until temporal operator cluster health --address "$TEMPORAL_ADDRESS" >/dev/null 2>&1; do sleep 1; done
 
 "$RR" serve -c .rr.yaml >"$LOG/rr.log" 2>&1 &
-RR_PID=$!
+PIDS+=($!)
+"$RR" serve -c keep-abandoned.rr.yaml >"$LOG/rr-keep-abandoned.log" 2>&1 &
+PIDS+=($!)
 
 failures=0
 check() { # name expected actual
@@ -59,5 +62,32 @@ child=$(jq -r '.events[] | select(.eventType == "EVENT_TYPE_CHILD_WORKFLOW_EXECU
 check abandon-child-running WORKFLOW_EXECUTION_STATUS_RUNNING \
   "$(t workflow describe -w "$child" --output json | jq -r '.workflowExecutionInfo.status')"
 t workflow terminate -w "$child" >/dev/null 2>&1 || true
+
+# Canceling a parent also cancels its Abandon children by default
+# (FeatureFlags::$cancelAbandonedChildWorkflows is true). With the flag set to
+# false, the child keeps running.
+cancel_parent_child_status() { # task queue -> child status after the parent is canceled
+  local id=CancelableAbandonParentWorkflow-$RANDOM child="" status=""
+  t workflow start --task-queue "$1" --type CancelableAbandonParentWorkflow --workflow-id "$id" >/dev/null
+  for _ in $(seq 60); do
+    child=$(t workflow show -w "$id" --output json | jq -r '.events[] | select(.eventType == "EVENT_TYPE_CHILD_WORKFLOW_EXECUTION_STARTED") | .childWorkflowExecutionStartedEventAttributes.workflowExecution.workflowId')
+    [ -n "$child" ] && break
+    sleep 0.5
+  done
+  t workflow cancel -w "$id" >/dev/null
+  for _ in $(seq 60); do
+    [ "$(t workflow describe -w "$id" --output json | jq -r '.workflowExecutionInfo.status')" == WORKFLOW_EXECUTION_STATUS_CANCELED ] && break
+    sleep 0.5
+  done
+  for _ in $(seq 20); do
+    status=$(t workflow describe -w "$child" --output json | jq -r '.workflowExecutionInfo.status')
+    [ "$status" != WORKFLOW_EXECUTION_STATUS_RUNNING ] && break
+    sleep 0.5
+  done
+  echo "$status"
+  t workflow terminate -w "$child" >/dev/null 2>&1 || true
+}
+check cancel-abandon-default WORKFLOW_EXECUTION_STATUS_CANCELED "$(cancel_parent_child_status "$TQ")"
+check cancel-abandon-flag-off WORKFLOW_EXECUTION_STATUS_RUNNING "$(cancel_parent_child_status child-workflows-keep-abandoned)"
 
 if [ "$failures" -gt 0 ]; then echo "logs: $LOG"; exit 1; fi
