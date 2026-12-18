@@ -63,9 +63,11 @@ check abandon-child-running WORKFLOW_EXECUTION_STATUS_RUNNING \
   "$(t workflow describe -w "$child" --output json | jq -r '.workflowExecutionInfo.status')"
 t workflow terminate -w "$child" >/dev/null 2>&1 || true
 
-# Canceling a parent also cancels its Abandon children by default
-# (FeatureFlags::$cancelAbandonedChildWorkflows is true). With the flag set to
-# false, the child keeps running.
+# When a parent is canceled, the SDK also requests cancellation of its Abandon
+# children by default (FeatureFlags::$cancelAbandonedChildWorkflows is true).
+# The parent runs cleanup after it's canceled, so it's still open when the
+# Temporal Service delivers that request. With the flag set to false, the SDK
+# sends no request and the child keeps running.
 cancel_parent_child_status() { # task queue -> child status after the parent is canceled
   local id=CancelableAbandonParentWorkflow-$RANDOM child="" status=""
   t workflow start --task-queue "$1" --type CancelableAbandonParentWorkflow --workflow-id "$id" >/dev/null
