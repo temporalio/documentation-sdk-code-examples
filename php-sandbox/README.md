@@ -62,10 +62,18 @@ in `workflows/child-workflows/`.
 | `workflows/child-workflows/StubParentWorkflow.php` | `php-child-workflows-stub` |
 | `workflows/child-workflows/ExecuteParentWorkflow.php` | `php-child-workflows-execute` |
 | `workflows/child-workflows/AbandonParentWorkflow.php` | `php-child-workflows-parent-close-policy` |
+| `workflows/child-workflows/worker-keep-abandoned.php` | `php-child-workflows-keep-abandoned-children` |
 
 `ChildWorkflow.php` and `LongRunningChildWorkflow.php` are the children the
 parents start. `worker.php` registers them all on the `child-workflows` Task
 Queue, and `test.sh` runs each parent the same way as the Workflow basics test.
+
+`CancelableAbandonParentWorkflow.php` starts an Abandon child and waits until
+`test.sh` cancels it. `test.sh` runs it on two Workers: `worker.php` with the
+default feature flags, where canceling the parent also cancels the child, and
+`worker-keep-abandoned.php` (`keep-abandoned.rr.yaml`), which sets
+`FeatureFlags::$cancelAbandonedChildWorkflows = false` so the child keeps
+running.
 
 ```sh
 workflows/child-workflows/test.sh
