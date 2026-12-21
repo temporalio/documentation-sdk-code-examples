@@ -14,6 +14,7 @@ async function run() {
 
   const app = express();
   app.use(express.json());
+  app.use(express.static('public'));
 
   app.get('/api/workflows', async (_req, res) => {
     try {
