@@ -14,7 +14,7 @@ description.
 |---|---|
 | `go-sandbox/` | Go SDK sample, flat files + `_test.go` siblings |
 | `java-sandbox/` | Independent Maven projects, one per sample (e.g. `temporal-hello-world/`, `external-storage/`) |
-| `python-sandbox/` | Flat Python sample files |
+| `python-sandbox/` | Flat Python sample files; `design-patterns/`, `cloud-quickstarts/`, and `guides/` hold one uv project per sample |
 | `php-sandbox/` | Composer project: flat quickstart files, classes under `src/` |
 | `ruby-sandbox/` | Flat Ruby sample files with a `Gemfile` |
 | `rust-sandbox/` | One Cargo crate, topic-per-file |
@@ -136,7 +136,11 @@ Tests that need cloud credentials (for example, S3 round trips) skip themselves.
 A new sample's tests run automatically as long as they follow its language's
 layout above. The top-level Python samples share
 [python-sandbox/pyproject.toml](python-sandbox/pyproject.toml): add new
-dependencies there and run `uv lock`.
+dependencies there and run `uv lock`. Each sample under `design-patterns/`,
+`cloud-quickstarts/`, or `guides/` is its own uv project with its own
+`pyproject.toml` and `uv.lock`, the way
+[python-sandbox/guides/celery-to-standalone-activity](python-sandbox/guides/celery-to-standalone-activity)
+is set up.
 
 ## Pull requests
 
