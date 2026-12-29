@@ -42,6 +42,7 @@ func main() {
 		{"pause", schedules.PauseSchedule},
 		{"trigger", schedules.TriggerSchedule},
 		{"update", schedules.UpdateSchedule},
+		{"refresh time zone", schedules.RefreshScheduleTimeZone},
 		{"backfill", schedules.BackfillSchedule},
 		{"delete", schedules.DeleteSchedule},
 	}
