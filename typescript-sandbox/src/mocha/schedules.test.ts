@@ -9,6 +9,7 @@ import { listSchedules } from '../workflows/schedules/list-schedule';
 import { pauseSchedule } from '../workflows/schedules/pause-schedule';
 import { triggerSchedule } from '../workflows/schedules/trigger-schedule';
 import { updateSchedule } from '../workflows/schedules/update-schedule';
+import { refreshScheduleTimeZone } from '../workflows/schedules/refresh-time-zone';
 import { deleteSchedule } from '../workflows/schedules/delete-schedule';
 import { startCronWorkflow } from '../workflows/schedules/cron';
 import { startDelayedWorkflow } from '../workflows/schedules/start-delay';
@@ -85,6 +86,18 @@ describe('Schedules', function () {
     const description = await describeSchedule(client);
     assert.deepEqual(description.action.args, ['my updated schedule arg']);
     assert.equal(description.action.workflowType, 'reminder');
+  });
+
+  it('refreshes the time zone without changing the Schedule', async () => {
+    const before = await describeSchedule(client);
+    await refreshScheduleTimeZone(client);
+    const after = await describeSchedule(client);
+    assert.ok(before.info.lastUpdatedAt && after.info.lastUpdatedAt);
+    assert.ok(after.info.lastUpdatedAt > before.info.lastUpdatedAt);
+    assert.deepEqual(after.spec, before.spec);
+    assert.deepEqual(after.action, before.action);
+    assert.deepEqual(after.policies, before.policies);
+    assert.deepEqual(after.state, before.state);
   });
 
   it('backfills the Schedule', async () => {

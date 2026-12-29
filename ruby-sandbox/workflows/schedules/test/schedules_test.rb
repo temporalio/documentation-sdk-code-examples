@@ -54,10 +54,18 @@ class SchedulesTest < Minitest::Test
       assert_equal 'Pausing the schedule for now', state.note
 
       update_schedule(client)
-      updated = handle.describe.schedule
+      desc = handle.describe
+      updated = desc.schedule
+      last_updated_at = desc.info.last_updated_at
       assert_equal 'MyNewWorkflow', updated.action.workflow
       assert_equal ['some-new-input'], updated.action.args
       assert updated.state.paused, 'update keeps the rest of the Schedule'
+
+      refresh_schedule_time_zone(client)
+      refreshed = handle.describe
+      assert_operator refreshed.info.last_updated_at, :>, last_updated_at
+      assert_equal updated.spec, refreshed.schedule.spec
+      assert_equal updated.state, refreshed.schedule.state
 
       delete_schedule(client)
       err = assert_raises(Temporalio::Error::RPCError) { handle.describe }

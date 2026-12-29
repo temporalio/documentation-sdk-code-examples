@@ -11,6 +11,7 @@ from schedules import (
     describe_schedule,
     list_schedules,
     pause_schedule,
+    refresh_time_zone,
     start_delay,
     trigger_schedule,
     update_schedule,
@@ -57,6 +58,13 @@ async def test_schedule_lifecycle(monkeypatch, capsys):
                 env.client.data_converter.payload_converter.from_payload(a, str)
                 for a in action.args
             ] == ["my new schedule arg"]
+
+            before = await handle.describe()
+            await refresh_time_zone.main()
+            after = await handle.describe()
+            assert before.info.last_updated_at and after.info.last_updated_at
+            assert after.info.last_updated_at > before.info.last_updated_at
+            assert after.raw_description.schedule == before.raw_description.schedule
 
             await delete_schedule.main()
             schedule_ids = [s.id async for s in await env.client.list_schedules()]
