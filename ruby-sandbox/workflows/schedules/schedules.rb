@@ -95,6 +95,16 @@ def update_schedule(my_client)
   # @@@SNIPEND
 end
 
+def refresh_schedule_time_zone(my_client)
+  # @@@SNIPSTART ruby-schedules-refresh-time-zone
+  handle = my_client.schedule_handle('my-schedule-id')
+  handle.update do |input|
+    # Return the schedule unchanged to apply the current time zone rules
+    Temporalio::Client::Schedule::Update.new(schedule: input.description.schedule)
+  end
+  # @@@SNIPEND
+end
+
 def start_with_delay(my_client)
   # @@@SNIPSTART ruby-schedules-start-delay
   handle = my_client.start_workflow(
