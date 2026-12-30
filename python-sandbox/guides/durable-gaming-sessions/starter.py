@@ -9,6 +9,7 @@ from temporalio.common import (
     SearchAttributePair,
     TypedSearchAttributes,
 )
+from temporalio.envconfig import ClientConfig
 
 from models import (
     CombatMoveRequest,
@@ -133,7 +134,9 @@ async def logout_player(
 
 async def main() -> None:
     """Demonstrate a complete player session lifecycle."""
-    client = await Client.connect("localhost:7233", namespace="default")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     # Start two player sessions
     await start_player_session(client, "alice", "Alice the Brave")

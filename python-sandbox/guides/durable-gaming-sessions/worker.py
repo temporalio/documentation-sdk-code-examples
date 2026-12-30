@@ -6,6 +6,7 @@ import concurrent.futures
 import logging
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 from temporalio.worker import Worker
 
 from activities import (
@@ -27,7 +28,14 @@ logging.basicConfig(
 
 async def main() -> None:
     """Start a Worker that handles player session Workflows."""
-    client = await Client.connect("localhost:7233", namespace="default")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    logging.info(
+        "Connecting to %s, Namespace %s",
+        connect_config["target_host"],
+        connect_config.get("namespace", "default"),
+    )
+    client = await Client.connect(**connect_config)
 
     # Use a ThreadPoolExecutor for synchronous Activities.
     # Size the pool based on expected concurrent Activity executions.
