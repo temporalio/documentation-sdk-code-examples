@@ -9,6 +9,7 @@ class Kernel
 {
     public function shutdown(): void
     {
-        \error_log('Kernel shut down');
+        // RoadRunner sends echo and var_dump output to its log, not to STDOUT.
+        echo "Kernel shut down\n";
     }
 }

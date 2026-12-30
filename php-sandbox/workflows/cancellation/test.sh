@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs the Workflow from the Cancellation page against a dev server and checks
-# that the Activity receives the cancellation, cleans up, and ends canceled.
+# Runs the Workflows from the Cancellation page against a dev server and checks
+# that the Activity receives the cancellation, cleans up, and ends canceled, and
+# that a canceled Workflow runs its cleanup Activity in a detached scope.
 # Needs the Temporal CLI, jq, and the RoadRunner binary at php-sandbox/rr
 # (./vendor/bin/rr get). Run from anywhere:
 #   workflows/cancellation/test.sh
@@ -45,5 +46,32 @@ case "$events" in *ACTIVITY_TASK_CANCEL_REQUESTED*) check cancel-requested ok ok
 case "$events" in *ACTIVITY_TASK_CANCELED*WORKFLOW_EXECUTION_COMPLETED*) check activity-canceled ok ok ;; *) check activity-canceled "ACTIVITY_TASK_CANCELED before completion" "$events" ;; esac
 
 if grep -q "processItems canceled after" "$LOG/rr.log"; then check activity-cleanup ok ok; else check activity-cleanup "cleanup log line" missing; fi
+
+# Cancel a Workflow while its Activity runs, then check the cleanup Activity.
+cancel_after_start() { # type id -> close status
+  t workflow start --task-queue cancellation --type "$1" -w "$2" --execution-timeout 45s >/dev/null
+  # Wait for the Activity to start before canceling.
+  for _ in $(seq 20); do
+    t workflow show -w "$2" --output json | jq -e '.events[] | select(.eventType == "EVENT_TYPE_ACTIVITY_TASK_STARTED")' >/dev/null 2>&1 && break
+    sleep 1
+  done
+  t workflow cancel -w "$2" >/dev/null
+  t workflow result -w "$2" >/dev/null 2>&1 || true
+  t workflow describe -w "$2" --output json | jq -r '.workflowExecutionInfo.status'
+}
+activity_types() { # id -> scheduled Activity types
+  t workflow show -w "$1" --output json \
+    | jq -r '[.events[] | select(.eventType == "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED") | .activityTaskScheduledEventAttributes.activityType.name] | join(",")'
+}
+
+id=cleanup-$RANDOM
+check cleanup-status WORKFLOW_EXECUTION_STATUS_CANCELED "$(cancel_after_start CleanupWorkflow "$id")"
+check cleanup-scheduled processItems,releaseResources "$(activity_types "$id")"
+check cleanup-ran 1 "$(grep -c 'releaseResources ran' "$LOG/rr.log" || true)"
+
+# Without a detached scope, the cleanup Activity is never scheduled.
+id=cleanup-no-detach-$RANDOM
+check no-detach-status WORKFLOW_EXECUTION_STATUS_CANCELED "$(cancel_after_start CleanupWithoutDetachWorkflow "$id")"
+check no-detach-not-scheduled processItems "$(activity_types "$id")"
 
 if [ "$failures" -gt 0 ]; then echo "logs: $LOG"; exit 1; fi
