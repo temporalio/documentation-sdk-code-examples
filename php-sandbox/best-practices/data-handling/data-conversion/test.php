@@ -11,6 +11,7 @@ use App\BestPractices\DataHandling\DataConversion\Money;
 use App\BestPractices\DataHandling\DataConversion\PromotedCustomer;
 use Temporal\DataConverter\DataConverter;
 use Temporal\DataConverter\EncodingKeys;
+use Temporal\DataConverter\Type;
 
 require __DIR__ . '/../../../vendor/autoload.php';
 
@@ -34,6 +35,11 @@ check('money-encoding', EncodingKeys::METADATA_ENCODING_JSON, $payload->getMetad
 check('money-data', '"12.34 USD"', $payload->getData());
 $money = $converter->fromPayload($payload, Money::class);
 check('money-round-trip', '12.34 USD', (string) $money);
+
+// A typed array of Money goes through the default JSON converter.
+$payload = $converter->toPayload([new Money('12.34', 'USD')]);
+$list = $converter->fromPayload($payload, Type::arrayOf(Money::class));
+check('money-array-round-trip', ['12.34 USD'], array_map(strval(...), $list));
 
 // Other values still go through the default JSON converter.
 $payload = $converter->toPayload(['id' => 7]);

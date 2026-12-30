@@ -65,6 +65,21 @@ $rotated = new EncryptingDataConverter(DataConverter::createDefault(), $keys + [
 check('rotated-key-id', 'new', $rotated->toPayload('after')->getMetadata()['encryption-key-id']);
 check('old-key-still-decrypts', 'before rotation', $rotated->fromPayload($oldPayload, 'string'));
 
+// Keys of the wrong length are rejected, including inactive ones.
+foreach (['short' => 16, 'long' => 64] as $id => $length) {
+    $message = null;
+    try {
+        new EncryptingDataConverter(
+            DataConverter::createDefault(),
+            ['active' => random_bytes(32), $id => random_bytes($length)],
+            'active',
+        );
+    } catch (InvalidArgumentException $e) {
+        $message = $e->getMessage();
+    }
+    check("$id-key-rejected", "Key $id must be 32 bytes", $message);
+}
+
 // A Client with the converter encrypts the Workflow input and the Search
 // Attributes it sets at start. The Temporal Service can't read encrypted
 // Search Attributes, so set them from Workflow code instead.
