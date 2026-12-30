@@ -417,6 +417,55 @@ static checks.
 best-practices/testing-suite/test.sh
 ```
 
+## Payload conversion
+
+Samples for [Payload conversion](https://docs.temporal.io/develop/php/best-practices/data-handling/data-conversion)
+in `best-practices/data-handling/data-conversion/`.
+
+| File | Snippet |
+|---|---|
+| `best-practices/data-handling/data-conversion/MoneyPayloadConverter.php` | `php-data-conversion-custom-payload-converter` |
+| `best-practices/data-handling/data-conversion/Converters.php` | `php-data-conversion-create-converter` |
+| `best-practices/data-handling/data-conversion/Converters.php` | `php-data-conversion-set-worker-converter` |
+| `best-practices/data-handling/data-conversion/Converters.php` | `php-data-conversion-set-client-converter` |
+| `best-practices/data-handling/data-conversion/Customer.php` | `php-data-conversion-dto-new-field` |
+
+`test.php` needs no Temporal Service. It round-trips a `Money` value through
+the converter, and decodes a payload written before `Customer::$tier` existed
+into `Customer` (property default) and `PromotedCustomer` (promoted
+constructor default, which isn't applied).
+
+```sh
+php best-practices/data-handling/data-conversion/test.php
+```
+
+## Payload encryption
+
+Samples for [Payload encryption](https://docs.temporal.io/develop/php/best-practices/data-handling/data-encryption)
+in `best-practices/data-handling/data-encryption/`.
+
+| File | Snippet |
+|---|---|
+| `best-practices/data-handling/data-encryption/EncryptingDataConverter.php` | `php-data-encryption-converter` |
+| `best-practices/data-handling/data-encryption/Keys.php` | `php-data-encryption-create-converter` |
+| `best-practices/data-handling/data-encryption/worker.php` | `php-data-encryption-set-worker-converter` |
+| `best-practices/data-handling/data-encryption/Clients.php` | `php-data-encryption-set-client-converter` |
+| `best-practices/data-handling/data-encryption/GreetingWorkflow.php` | `php-data-encryption-upsert-search-attribute` |
+
+`test.sh` starts a dev server with the `CustomerId` Search Attribute and a
+Worker that uses `EncryptingDataConverter`, runs the Workflow with the
+Temporal CLI, and checks that the result is stored encrypted and that the
+Search Attribute set from Workflow code is not. It then starts
+`worker-raw-values.php`, whose converter also encrypts `RawValue` Payloads,
+and checks that RoadRunner exits because it can't decode the Worker's startup
+handshake. Last, `test-client.php` checks key rotation and a Client that
+uses the converter, against a fake Temporal Service. It needs `openssl` and
+`jq`.
+
+```sh
+best-practices/data-handling/data-encryption/test.sh
+```
+
 ## Snipsync markers
 
 The PHP files put the Snipsync start marker inside a `<?php ... ?>` first line,
