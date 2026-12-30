@@ -3,9 +3,9 @@
 Composer project for the PHP SDK docs code samples. The project root holds the
 [PHP SDK quickstart](https://docs.temporal.io/develop/php/set-up-your-local-php).
 Samples for other pages live in a folder per page, such as `workflows/basics/`,
-`activities/basics/`, `client/temporal-client/`, `workers/run-worker-process/`, or
-`platform/observability/`, and are autoloaded through the `classmap` entry in
-`composer.json`.
+`activities/basics/`, `client/temporal-client/`, `workers/run-worker-process/`,
+`platform/observability/`, or `develop/plugins-guide/`, and are autoloaded
+through the `classmap` entry in `composer.json`.
 
 ## Quickstart
 
@@ -464,6 +464,96 @@ uses the converter, against a fake Temporal Service. It needs `openssl` and
 
 ```sh
 best-practices/data-handling/data-encryption/test.sh
+```
+
+## Environment configuration
+
+Samples for the PHP tabs on
+[Environment configuration](https://docs.temporal.io/develop/environment-configuration)
+in `develop/environment-configuration/`. They load profiles with
+`ConfigClient::load()`, which needs the `internal/toml` package for TOML files.
+
+| File | Snippet |
+|---|---|
+| `develop/environment-configuration/EnvConfigExamples.php` | `php-envconfig-load-default`, `php-envconfig-load-from-file` |
+
+`test.php` loads the profiles in `config.toml` and checks that environment
+variables override the file. It then runs each example; without the grpc
+extension, `WorkflowClient::create()` throws after the profile has loaded, and
+the test accepts that error. It needs no server.
+
+```sh
+php develop/environment-configuration/test.php
+```
+
+## Task Queue Priority and Fairness
+
+Samples for the PHP tabs on
+[Task Queue Priority and Fairness](https://docs.temporal.io/develop/task-queue-priority-fairness)
+in `develop/task-queue-priority-fairness/`.
+
+| File | Snippet |
+|---|---|
+| `develop/task-queue-priority-fairness/ClientExamples.php` | `php-priority-workflow`, `php-fairness-workflow` |
+| `develop/task-queue-priority-fairness/ChargeCustomerWorkflow.php` | `php-priority-activity`, `php-priority-child-workflow` |
+| `develop/task-queue-priority-fairness/FairChargeCustomerWorkflow.php` | `php-fairness-activity`, `php-fairness-child-workflow` |
+
+`test.sh` runs both Workflows on a dev server and checks the priority key,
+fairness key, and fairness weight on the Activity and Child Workflow events.
+It then runs `test-client.php`, which checks the Priority each Client example
+sends, against a fake Temporal Service.
+
+```sh
+develop/task-queue-priority-fairness/test.sh
+```
+
+## Plugins
+
+Samples for the PHP tabs in the
+[Plugins guide](https://docs.temporal.io/develop/plugins-guide) in
+`develop/plugins-guide/`. Each plugin extends `AbstractPlugin` and has its own
+name, because `PluginRegistry` rejects two plugins with the same name.
+
+| File | Snippet |
+|---|---|
+| `develop/plugins-guide/ActivityPlugin.php` | `php-plugin-activity` |
+| `develop/plugins-guide/WorkflowPlugin.php` | `php-plugin-workflow` |
+| `develop/plugins-guide/ConverterPlugin.php` | `php-plugin-converter` |
+| `develop/plugins-guide/InterceptorPlugin.php` | `php-plugin-interceptors` |
+| `develop/plugins-guide/worker.php` | `php-plugin-register-worker` |
+| `develop/plugins-guide/ClientExamples.php` | `php-plugin-register-client` |
+
+`test.sh` runs a Worker with all four plugins on a dev server. It checks that
+the plugins registered `HelloWorkflow` and `SomeActivity`, that the Worker
+interceptor wrote its log line, and that the Workflow result was written by
+the Data Converter from the plugin (`MoneyPayloadConverter` from the Payload
+conversion samples). It then runs `test-client.php`, which checks the Client
+interceptor, the Client Data Converter, and the duplicate-name error against a
+fake Temporal Service.
+
+```sh
+develop/plugins-guide/test.sh
+```
+
+## Worker Versioning
+
+Samples for the PHP tabs on
+[Configure a Worker for Versioning](https://docs.temporal.io/production-deployment/worker-deployments/worker-versioning/configure-worker)
+and [Roll out and pin](https://docs.temporal.io/production-deployment/worker-deployments/worker-versioning/roll-out-and-pin)
+in `production-deployment/worker-versioning/`.
+
+| File | Snippet |
+|---|---|
+| `production-deployment/worker-versioning/worker.php` | `php-worker-versioning-configure-worker` |
+| `production-deployment/worker-versioning/HelloWorldInterface.php` | `php-worker-versioning-pinned-interface` |
+| `production-deployment/worker-versioning/HelloWorld.php` | `php-worker-versioning-pinned` |
+
+`test.sh` runs the Worker with Build ID `1.0` on a dev server, makes that
+version current with the Temporal CLI, and checks that `HelloWorld` runs
+Pinned and `GreetingWorkflow` gets the Worker's AutoUpgrade default.
+
+```sh
+production-deployment/worker-versioning/test.sh
 ```
 
 ## Snipsync markers
