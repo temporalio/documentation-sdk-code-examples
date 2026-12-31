@@ -21,6 +21,9 @@ name="$(field '.pattern')/$(field '.language')"
 workdir="$repo_root/$(field '.workdir')"
 expect_status="$(field '.expect.status')"
 port="${TEMPORAL_PORT:-7233}"
+# An IP literal, not "localhost": with the network blocked (as in the live
+# runner's sandbox), the CLI's gRPC client stalls on a DNS lookup for a name.
+address="127.0.0.1:$port"
 logdir="$(mktemp -d)"
 
 pids=()
@@ -52,17 +55,17 @@ fail() {
 }
 
 echo "== $name: starting Temporal dev server"
-temporal server start-dev --headless --port "$port" --log-level error >"$logdir/server.log" 2>&1 &
+temporal server start-dev --headless --ip 127.0.0.1 --port "$port" --log-level error >"$logdir/server.log" 2>&1 &
 pids+=($!)
 for _ in $(seq 1 60); do
-  temporal operator cluster health --address "localhost:$port" >/dev/null 2>&1 && break
+  temporal operator cluster health --address "$address" >/dev/null 2>&1 && break
   sleep 1
 done
-temporal operator cluster health --address "localhost:$port" >/dev/null 2>&1 || fail "Temporal dev server didn't become healthy"
+temporal operator cluster health --address "$address" >/dev/null 2>&1 || fail "Temporal dev server didn't become healthy"
 
 # Samples load their connection settings from the environment configuration, so
 # point them at this run's dev server.
-export TEMPORAL_ADDRESS="localhost:$port"
+export TEMPORAL_ADDRESS="$address"
 
 cd "$workdir"
 if [ "${SKIP_SETUP:-}" != "1" ]; then
@@ -78,12 +81,12 @@ echo "== $name: running starter"
 with_timeout 180 bash -c "$(field '.starter')" >"$logdir/starter.log" 2>&1 || fail "starter exited non-zero"
 
 # Each run uses a fresh dev server, so the only Workflow is this sample's.
-workflow_id="$(temporal workflow list --address "localhost:$port" -o json --limit 1 | jq -r '.[0].execution.workflowId')"
+workflow_id="$(temporal workflow list --address "$address" -o json --limit 1 | jq -r '.[0].execution.workflowId')"
 [ -n "$workflow_id" ] && [ "$workflow_id" != "null" ] || fail "no Workflow Execution found"
 
 status=""
 for _ in $(seq 1 60); do
-  status="$(temporal workflow describe --address "localhost:$port" -w "$workflow_id" -o json \
+  status="$(temporal workflow describe --address "$address" -w "$workflow_id" -o json \
     | jq -r '.workflowExecutionInfo.status' | sed 's/^WORKFLOW_EXECUTION_STATUS_//')"
   [ "$status" != "RUNNING" ] && break
   sleep 1
