@@ -3,12 +3,15 @@ import asyncio
 from datetime import timedelta
 
 from temporalio.client import Client
+from temporalio.envconfig import ClientConfig
 
 from my_activity import WelcomeEmailInput, send_welcome_email
 
 
 async def main():
-    client = await Client.connect("localhost:7233")
+    connect_config = ClientConfig.load_client_connect_config()
+    connect_config.setdefault("target_host", "localhost:7233")
+    client = await Client.connect(**connect_config)
 
     result = await client.execute_activity(
         send_welcome_email,
