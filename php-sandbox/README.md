@@ -124,9 +124,13 @@ in `workflows/cancellation/`.
 |---|---|
 | `workflows/cancellation/CancelActivityWorkflow.php` | `php-cancellation-cancel-activity` |
 | `workflows/cancellation/MyActivity.php` | `php-cancellation-activity` |
+| `workflows/cancellation/CleanupWorkflow.php` | `php-cancellation-cleanup` |
 
 `test.sh` runs the Workflow and checks that the Activity is canceled, runs its
-cleanup, and that the Workflow waits for it.
+cleanup, and that the Workflow waits for it. It then cancels `CleanupWorkflow`
+and checks that its cleanup Activity runs in a detached scope.
+`CleanupWithoutDetachWorkflow`, which isn't on the page, calls the cleanup
+Activity directly; the test checks that the Activity is never scheduled.
 
 ```sh
 workflows/cancellation/test.sh
@@ -253,11 +257,16 @@ from `activities/basics/return-primitive/`.
 | `activities/execution/FileProcessingActivitiesImpl.php` | `php-activity-execution-implementation` |
 | `activities/execution/GreetingWorkflow.php` | `php-activity-execution-get-result` |
 | `activities/execution/MultipleStubsWorkflow.php` | `php-activity-execution-multiple-stubs` |
+| `activities/execution/GreetingLocalActivityInterface.php` | `php-activity-execution-local-activity-interface` |
+| `activities/execution/LocalActivityWorkflow.php` | `php-activity-execution-local-activity` |
 
 The S3 Activities use the AWS SDK for PHP (`aws/aws-sdk-php`).
 `test-activities.php` calls them with an `S3Client` whose HTTP handler is the
 SDK's `MockHandler`, so it needs no AWS account. `test.sh` runs the Workflows
-and checks each Activity's Start-To-Close Timeout.
+and checks each Activity's Start-To-Close Timeout. It checks that the Local
+Activity records a marker instead of scheduling an Activity Task, and that
+`LocalActivityWrongOptionsWorkflow`, which isn't on the page, fails because it
+passes `ActivityOptions` to a Local Activity stub.
 
 ```sh
 php activities/execution/test-activities.php
@@ -338,17 +347,22 @@ Samples for [Run a Worker](https://docs.temporal.io/develop/php/workers/run-work
 in `workers/run-worker-process/`. Snippet names start with `php-run-worker-`.
 
 - `worker.php` and `.rr.yaml` are the Worker file and RoadRunner configuration
-  from the page.
+  from the page. `tuned.rr.yaml` is the tuned configuration from the page.
 - `WorkerExamples.php` holds the other examples: Task Queue name,
   `WorkerOptions`, API key credentials, registering types, an Activity factory,
-  and an Activity finalizer. `examples-worker.php` combines them into a Worker.
+  and an Activity finalizer. `examples-worker.php` combines them into a Worker
+  and sets the feature flag from the page.
 - `Container.php` and `Kernel.php` stand in for an application's dependency
   injection container and kernel.
 
 `test.sh` runs `worker.php` under RoadRunner with the page's `.rr.yaml`
 (address and RPC port overridden for the dev server) and `examples-worker.php`
 with `examples.rr.yaml`, then runs a Workflow on each Task Queue and checks that
-the finalizer ran after each Activity.
+the finalizer's `echo` output reached the RoadRunner log after each Activity.
+It then runs `worker.php` with `tuned.rr.yaml`, with `max_jobs` lowered to 2,
+and checks that RoadRunner starts 4 Activity processes and 1 Workflow process,
+replaces Activity processes but not the Workflow process, and replaces every
+process on `rr reset`.
 
 ```sh
 workers/run-worker-process/test.sh

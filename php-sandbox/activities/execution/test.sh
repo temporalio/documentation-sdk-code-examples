@@ -50,4 +50,20 @@ check get-result-timeout 30s "$(timeouts greeting-1)"
 check multiple-stubs '["Hello World","Goodbye World"]' "$(run MultipleStubsWorkflow stubs-1)"
 check multiple-stubs-timeouts 30s,1800s "$(timeouts stubs-1)"
 
+# A Local Activity runs in the Worker and records a marker instead of
+# scheduling an Activity Task.
+check local-activity '"Hello, World!"' "$(run LocalActivityWorkflow local-1)"
+events() { t workflow show -w "$1" --output json | jq -r '[.events[].eventType] | join(",")'; }
+local_events=$(events local-1)
+case "$local_events" in *MARKER_RECORDED*) check local-activity-marker ok ok ;; *) check local-activity-marker MARKER_RECORDED "$local_events" ;; esac
+case "$local_events" in *ACTIVITY_TASK_SCHEDULED*) check local-activity-no-task "no ACTIVITY_TASK_SCHEDULED" "$local_events" ;; *) check local-activity-no-task ok ok ;; esac
+
+# A Local Activity stub created with ActivityOptions throws, which fails the
+# Workflow Execution.
+t workflow execute --task-queue activity-execution --type LocalActivityWrongOptionsWorkflow -w local-wrong-1 \
+  --execution-timeout 30s --input '"World"' >/dev/null 2>&1 || true
+message=$(t workflow show -w local-wrong-1 --output json \
+  | jq -r '.events[] | select(.eventType == "EVENT_TYPE_WORKFLOW_EXECUTION_FAILED") | .workflowExecutionFailedEventAttributes.failure.message')
+check local-activity-needs-options "Local activity can be used only with LocalActivityOptions" "$message"
+
 if [ "$failures" -gt 0 ]; then echo "logs: $LOG"; exit 1; fi
