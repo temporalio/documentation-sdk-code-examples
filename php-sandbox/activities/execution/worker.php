@@ -13,6 +13,13 @@ require __DIR__ . '/../../vendor/autoload.php';
 
 $factory = WorkerFactory::create();
 $worker = $factory->newWorker('activity-execution');
-$worker->registerWorkflowTypes(Execution\GreetingWorkflow::class, Execution\MultipleStubsWorkflow::class);
+$worker->registerWorkflowTypes(
+    Execution\GreetingWorkflow::class,
+    Execution\MultipleStubsWorkflow::class,
+    Execution\LocalActivityWorkflow::class,
+    Execution\LocalActivityWrongOptionsWorkflow::class,
+);
 $worker->registerActivity(GreetingActivity::class);
+// Register a Local Activity the same way as an Activity.
+$worker->registerActivity(Execution\GreetingLocalActivity::class);
 $factory->run();

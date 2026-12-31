@@ -7,9 +7,15 @@ declare(strict_types=1);
 use App\Workers\RunWorkerProcess\Container;
 use App\Workers\RunWorkerProcess\Kernel;
 use App\Workers\RunWorkerProcess\WorkerExamples;
+use Temporal\Worker\FeatureFlags;
 
 ini_set('display_errors', 'stderr');
 require __DIR__ . '/../../vendor/autoload.php';
+
+// @@@SNIPSTART php-run-worker-feature-flags
+// Set feature flags before you create the WorkerFactory.
+FeatureFlags::$workflowDeferredHandlerStart = true;
+// @@@SNIPEND
 
 $examples = new WorkerExamples();
 

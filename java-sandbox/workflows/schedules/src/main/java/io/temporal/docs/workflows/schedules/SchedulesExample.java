@@ -122,4 +122,13 @@ public class SchedulesExample {
             });
         // @@@SNIPEND
     }
+
+    public static void refreshTimeZone(ScheduleClient client) {
+        // @@@SNIPSTART java-schedules-refresh-time-zone
+        ScheduleHandle handle = client.getHandle("schedule-id");
+        // Return the Schedule unchanged to apply the current time zone rules
+        handle.update(
+            (ScheduleUpdateInput input) -> new ScheduleUpdate(input.getDescription().getSchedule()));
+        // @@@SNIPEND
+    }
 }

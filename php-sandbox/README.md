@@ -3,9 +3,9 @@
 Composer project for the PHP SDK docs code samples. The project root holds the
 [PHP SDK quickstart](https://docs.temporal.io/develop/php/set-up-your-local-php).
 Samples for other pages live in a folder per page, such as `workflows/basics/`,
-`activities/basics/`, `client/temporal-client/`, `workers/run-worker-process/`, or
-`platform/observability/`, and are autoloaded through the `classmap` entry in
-`composer.json`.
+`activities/basics/`, `client/temporal-client/`, `workers/run-worker-process/`,
+`platform/observability/`, or `develop/plugins-guide/`, and are autoloaded
+through the `classmap` entry in `composer.json`.
 
 ## Quickstart
 
@@ -62,10 +62,18 @@ in `workflows/child-workflows/`.
 | `workflows/child-workflows/StubParentWorkflow.php` | `php-child-workflows-stub` |
 | `workflows/child-workflows/ExecuteParentWorkflow.php` | `php-child-workflows-execute` |
 | `workflows/child-workflows/AbandonParentWorkflow.php` | `php-child-workflows-parent-close-policy` |
+| `workflows/child-workflows/worker-keep-abandoned.php` | `php-child-workflows-keep-abandoned-children` |
 
 `ChildWorkflow.php` and `LongRunningChildWorkflow.php` are the children the
 parents start. `worker.php` registers them all on the `child-workflows` Task
 Queue, and `test.sh` runs each parent the same way as the Workflow basics test.
+
+`CancelableAbandonParentWorkflow.php` starts an Abandon child and waits until
+`test.sh` cancels it. `test.sh` runs it on two Workers: `worker.php` with the
+default feature flags, where canceling the parent also cancels the child, and
+`worker-keep-abandoned.php` (`keep-abandoned.rr.yaml`), which sets
+`FeatureFlags::$cancelAbandonedChildWorkflows = false` so the child keeps
+running.
 
 ```sh
 workflows/child-workflows/test.sh
@@ -116,9 +124,13 @@ in `workflows/cancellation/`.
 |---|---|
 | `workflows/cancellation/CancelActivityWorkflow.php` | `php-cancellation-cancel-activity` |
 | `workflows/cancellation/MyActivity.php` | `php-cancellation-activity` |
+| `workflows/cancellation/CleanupWorkflow.php` | `php-cancellation-cleanup` |
 
 `test.sh` runs the Workflow and checks that the Activity is canceled, runs its
-cleanup, and that the Workflow waits for it.
+cleanup, and that the Workflow waits for it. It then cancels `CleanupWorkflow`
+and checks that its cleanup Activity runs in a detached scope.
+`CleanupWithoutDetachWorkflow`, which isn't on the page, calls the cleanup
+Activity directly; the test checks that the Activity is never scheduled.
 
 ```sh
 workflows/cancellation/test.sh
@@ -245,11 +257,16 @@ from `activities/basics/return-primitive/`.
 | `activities/execution/FileProcessingActivitiesImpl.php` | `php-activity-execution-implementation` |
 | `activities/execution/GreetingWorkflow.php` | `php-activity-execution-get-result` |
 | `activities/execution/MultipleStubsWorkflow.php` | `php-activity-execution-multiple-stubs` |
+| `activities/execution/GreetingLocalActivityInterface.php` | `php-activity-execution-local-activity-interface` |
+| `activities/execution/LocalActivityWorkflow.php` | `php-activity-execution-local-activity` |
 
 The S3 Activities use the AWS SDK for PHP (`aws/aws-sdk-php`).
 `test-activities.php` calls them with an `S3Client` whose HTTP handler is the
 SDK's `MockHandler`, so it needs no AWS account. `test.sh` runs the Workflows
-and checks each Activity's Start-To-Close Timeout.
+and checks each Activity's Start-To-Close Timeout. It checks that the Local
+Activity records a marker instead of scheduling an Activity Task, and that
+`LocalActivityWrongOptionsWorkflow`, which isn't on the page, fails because it
+passes `ActivityOptions` to a Local Activity stub.
 
 ```sh
 php activities/execution/test-activities.php
@@ -330,17 +347,22 @@ Samples for [Run a Worker](https://docs.temporal.io/develop/php/workers/run-work
 in `workers/run-worker-process/`. Snippet names start with `php-run-worker-`.
 
 - `worker.php` and `.rr.yaml` are the Worker file and RoadRunner configuration
-  from the page.
+  from the page. `tuned.rr.yaml` is the tuned configuration from the page.
 - `WorkerExamples.php` holds the other examples: Task Queue name,
   `WorkerOptions`, API key credentials, registering types, an Activity factory,
-  and an Activity finalizer. `examples-worker.php` combines them into a Worker.
+  and an Activity finalizer. `examples-worker.php` combines them into a Worker
+  and sets the feature flag from the page.
 - `Container.php` and `Kernel.php` stand in for an application's dependency
   injection container and kernel.
 
 `test.sh` runs `worker.php` under RoadRunner with the page's `.rr.yaml`
 (address and RPC port overridden for the dev server) and `examples-worker.php`
 with `examples.rr.yaml`, then runs a Workflow on each Task Queue and checks that
-the finalizer ran after each Activity.
+the finalizer's `echo` output reached the RoadRunner log after each Activity.
+It then runs `worker.php` with `tuned.rr.yaml`, with `max_jobs` lowered to 2,
+and checks that RoadRunner starts 4 Activity processes and 1 Workflow process,
+replaces Activity processes but not the Workflow process, and replaces every
+process on `rr reset`.
 
 ```sh
 workers/run-worker-process/test.sh
@@ -407,6 +429,145 @@ static checks.
 
 ```sh
 best-practices/testing-suite/test.sh
+```
+
+## Payload conversion
+
+Samples for [Payload conversion](https://docs.temporal.io/develop/php/best-practices/data-handling/data-conversion)
+in `best-practices/data-handling/data-conversion/`.
+
+| File | Snippet |
+|---|---|
+| `best-practices/data-handling/data-conversion/MoneyPayloadConverter.php` | `php-data-conversion-custom-payload-converter` |
+| `best-practices/data-handling/data-conversion/Converters.php` | `php-data-conversion-create-converter` |
+| `best-practices/data-handling/data-conversion/Converters.php` | `php-data-conversion-set-worker-converter` |
+| `best-practices/data-handling/data-conversion/Converters.php` | `php-data-conversion-set-client-converter` |
+| `best-practices/data-handling/data-conversion/Customer.php` | `php-data-conversion-dto-new-field` |
+
+`test.php` needs no Temporal Service. It round-trips a `Money` value through
+the converter, and decodes a payload written before `Customer::$tier` existed
+into `Customer` (property default) and `PromotedCustomer` (promoted
+constructor default, which isn't applied).
+
+```sh
+php best-practices/data-handling/data-conversion/test.php
+```
+
+## Payload encryption
+
+Samples for [Payload encryption](https://docs.temporal.io/develop/php/best-practices/data-handling/data-encryption)
+in `best-practices/data-handling/data-encryption/`.
+
+| File | Snippet |
+|---|---|
+| `best-practices/data-handling/data-encryption/EncryptingDataConverter.php` | `php-data-encryption-converter` |
+| `best-practices/data-handling/data-encryption/Keys.php` | `php-data-encryption-create-converter` |
+| `best-practices/data-handling/data-encryption/worker.php` | `php-data-encryption-set-worker-converter` |
+| `best-practices/data-handling/data-encryption/Clients.php` | `php-data-encryption-set-client-converter` |
+| `best-practices/data-handling/data-encryption/GreetingWorkflow.php` | `php-data-encryption-upsert-search-attribute` |
+
+`test.sh` starts a dev server with the `CustomerId` Search Attribute and a
+Worker that uses `EncryptingDataConverter`, runs the Workflow with the
+Temporal CLI, and checks that the result is stored encrypted and that the
+Search Attribute set from Workflow code is not. It then starts
+`worker-raw-values.php`, whose converter also encrypts `RawValue` Payloads,
+and checks that RoadRunner exits because it can't decode the Worker's startup
+handshake. Last, `test-client.php` checks key rotation and a Client that
+uses the converter, against a fake Temporal Service. It needs `openssl` and
+`jq`.
+
+```sh
+best-practices/data-handling/data-encryption/test.sh
+```
+
+## Environment configuration
+
+Samples for the PHP tabs on
+[Environment configuration](https://docs.temporal.io/develop/environment-configuration)
+in `develop/environment-configuration/`. They load profiles with
+`ConfigClient::load()`, which needs the `internal/toml` package for TOML files.
+
+| File | Snippet |
+|---|---|
+| `develop/environment-configuration/EnvConfigExamples.php` | `php-envconfig-load-default`, `php-envconfig-load-from-file` |
+
+`test.php` loads the profiles in `config.toml` and checks that environment
+variables override the file. It then runs each example; without the grpc
+extension, `WorkflowClient::create()` throws after the profile has loaded, and
+the test accepts that error. It needs no server.
+
+```sh
+php develop/environment-configuration/test.php
+```
+
+## Task Queue Priority and Fairness
+
+Samples for the PHP tabs on
+[Task Queue Priority and Fairness](https://docs.temporal.io/develop/task-queue-priority-fairness)
+in `develop/task-queue-priority-fairness/`.
+
+| File | Snippet |
+|---|---|
+| `develop/task-queue-priority-fairness/ClientExamples.php` | `php-priority-workflow`, `php-fairness-workflow` |
+| `develop/task-queue-priority-fairness/ChargeCustomerWorkflow.php` | `php-priority-activity`, `php-priority-child-workflow` |
+| `develop/task-queue-priority-fairness/FairChargeCustomerWorkflow.php` | `php-fairness-activity`, `php-fairness-child-workflow` |
+
+`test.sh` runs both Workflows on a dev server and checks the priority key,
+fairness key, and fairness weight on the Activity and Child Workflow events.
+It then runs `test-client.php`, which checks the Priority each Client example
+sends, against a fake Temporal Service.
+
+```sh
+develop/task-queue-priority-fairness/test.sh
+```
+
+## Plugins
+
+Samples for the PHP tabs in the
+[Plugins guide](https://docs.temporal.io/develop/plugins-guide) in
+`develop/plugins-guide/`. Each plugin extends `AbstractPlugin` and has its own
+name, because `PluginRegistry` rejects two plugins with the same name.
+
+| File | Snippet |
+|---|---|
+| `develop/plugins-guide/ActivityPlugin.php` | `php-plugin-activity` |
+| `develop/plugins-guide/WorkflowPlugin.php` | `php-plugin-workflow` |
+| `develop/plugins-guide/ConverterPlugin.php` | `php-plugin-converter` |
+| `develop/plugins-guide/InterceptorPlugin.php` | `php-plugin-interceptors` |
+| `develop/plugins-guide/worker.php` | `php-plugin-register-worker` |
+| `develop/plugins-guide/ClientExamples.php` | `php-plugin-register-client` |
+
+`test.sh` runs a Worker with all four plugins on a dev server. It checks that
+the plugins registered `HelloWorkflow` and `SomeActivity`, that the Worker
+interceptor wrote its log line, and that the Workflow result was written by
+the Data Converter from the plugin (`MoneyPayloadConverter` from the Payload
+conversion samples). It then runs `test-client.php`, which checks the Client
+interceptor, the Client Data Converter, and the duplicate-name error against a
+fake Temporal Service.
+
+```sh
+develop/plugins-guide/test.sh
+```
+
+## Worker Versioning
+
+Samples for the PHP tabs on
+[Configure a Worker for Versioning](https://docs.temporal.io/production-deployment/worker-deployments/worker-versioning/configure-worker)
+and [Roll out and pin](https://docs.temporal.io/production-deployment/worker-deployments/worker-versioning/roll-out-and-pin)
+in `production-deployment/worker-versioning/`.
+
+| File | Snippet |
+|---|---|
+| `production-deployment/worker-versioning/worker.php` | `php-worker-versioning-configure-worker` |
+| `production-deployment/worker-versioning/HelloWorldInterface.php` | `php-worker-versioning-pinned-interface` |
+| `production-deployment/worker-versioning/HelloWorld.php` | `php-worker-versioning-pinned` |
+
+`test.sh` runs the Worker with Build ID `1.0` on a dev server, makes that
+version current with the Temporal CLI, and checks that `HelloWorld` runs
+Pinned and `GreetingWorkflow` gets the Worker's AutoUpgrade default.
+
+```sh
+production-deployment/worker-versioning/test.sh
 ```
 
 ## Snipsync markers

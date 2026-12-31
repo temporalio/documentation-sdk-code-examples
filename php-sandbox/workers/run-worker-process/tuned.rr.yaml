@@ -1,0 +1,23 @@
+# @@@SNIPSTART php-run-worker-tune-rr-yaml
+version: "3"
+
+rpc:
+  listen: tcp://127.0.0.1:6001
+
+server:
+  command: "php worker.php"
+
+temporal:
+  address: "127.0.0.1:7233"
+  activities:
+    # Activity worker processes. Defaults to the number of CPU cores.
+    num_workers: 4
+    # Replace an Activity worker process after it runs 500 Activities.
+    # Defaults to 0, which never replaces it.
+    max_jobs: 500
+    # How long an Activity waits for a free worker process. Defaults to 60s.
+    allocate_timeout: 60s
+    supervisor:
+      # Replace an Activity worker process that uses more than 256 MB.
+      max_worker_memory: 256
+# @@@SNIPEND

@@ -1,0 +1,9 @@
+# Profiles for the Environment Configuration page examples.
+
+[profile.default]
+address = "localhost:7233"
+namespace = "default"
+
+[profile.staging]
+address = "staging.example.com:7233"
+namespace = "staging"

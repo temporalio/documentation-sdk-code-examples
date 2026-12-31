@@ -256,3 +256,23 @@ func UpdateSchedule(ctx context.Context, temporalClient client.Client) error {
 	return nil
 }
 // @@@SNIPEND
+
+// @@@SNIPSTART go-schedule-refresh-time-zone
+func RefreshScheduleTimeZone(ctx context.Context, temporalClient client.Client) error {
+	scheduleID := "schedule_id"
+	scheduleHandle := temporalClient.ScheduleClient().GetHandle(ctx, scheduleID)
+
+	err := scheduleHandle.Update(ctx, client.ScheduleUpdateOptions{
+		DoUpdate: func(input client.ScheduleUpdateInput) (*client.ScheduleUpdate, error) {
+			// Return the Schedule unchanged to apply the current time zone rules.
+			return &client.ScheduleUpdate{
+				Schedule: &input.Description.Schedule,
+			}, nil
+		},
+	})
+	if err != nil {
+		return fmt.Errorf("unable to refresh schedule time zone: %w", err)
+	}
+	return nil
+}
+// @@@SNIPEND
