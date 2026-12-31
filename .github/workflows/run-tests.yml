@@ -126,7 +126,8 @@ jobs:
       - name: Install Temporal CLI
         uses: temporalio/setup-temporal@1059a504f87e7fa2f385e3fa40d1aa7e62f1c6ca # v0
       # The top-level samples share python-sandbox/pyproject.toml; the
-      # cloud-quickstarts and design-patterns samples are their own projects.
+      # cloud-quickstarts, design-patterns, and guides samples are their own
+      # projects.
       # Projects without tests are skipped.
       #
       # A test that awaits a Workflow whose task keeps failing waits forever, so:

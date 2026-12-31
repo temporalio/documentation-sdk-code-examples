@@ -22,7 +22,7 @@ dev = [
 package = false
 
 [tool.pytest.ini_options]
-# design-patterns/ and cloud-quickstarts/ samples are their own uv projects
-# with their own dependencies; test them from their own folders.
-norecursedirs = [".*", "__pycache__", "design-patterns", "cloud-quickstarts"]
+# design-patterns/, cloud-quickstarts/, and guides/ samples are their own uv
+# projects with their own dependencies; test them from their own folders.
+norecursedirs = [".*", "__pycache__", "design-patterns", "cloud-quickstarts", "guides"]
 asyncio_default_fixture_loop_scope = "function"
