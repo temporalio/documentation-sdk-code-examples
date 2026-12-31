@@ -3,7 +3,8 @@
     "require": {
         "php": ">=8.2",
         "temporal/sdk": "^2.21",
-        "aws/aws-sdk-php": "^3.300"
+        "aws/aws-sdk-php": "^3.300",
+        "internal/toml": "^1.0.3"
     },
     "autoload": {
         "psr-4": {
@@ -15,7 +16,9 @@
             "client/",
             "workers/",
             "platform/",
-            "best-practices/"
+            "best-practices/",
+            "develop/",
+            "production-deployment/"
         ],
         "exclude-from-classmap": [
             "**/test.php",
