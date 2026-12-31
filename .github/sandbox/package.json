@@ -1,0 +1,12 @@
+{
+  "name": "pattern-sandbox-snapshots",
+  "private": true,
+  "type": "module",
+  "description": "Builds and verifies the Vercel Sandbox snapshots that docs.temporal.io's design-pattern runner forks.",
+  "scripts": {
+    "build-snapshots": "node build-snapshots.mjs"
+  },
+  "dependencies": {
+    "@vercel/sandbox": "5.4.1"
+  }
+}
