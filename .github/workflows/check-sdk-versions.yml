@@ -63,8 +63,8 @@ jobs:
       status: ${{ steps.check.outputs.status }}
       languages: ${{ steps.check.outputs.languages }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - name: Compare against latest SDK releases
@@ -95,7 +95,7 @@ jobs:
     steps:
       # The upgrade is always built on the default branch, so the PR's diff is
       # only the version bumps, never the triggering branch's other changes.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
           # Full history, to spot human commits on an existing upgrade branch.
@@ -103,24 +103,24 @@ jobs:
           token: ${{ secrets.SDK_UPGRADE_TOKEN || github.token }}
       # The upgrade script from the commit that triggered the run, so changes
       # to it can be tried from a PR before they're merged.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: .sdk-upgrade-tool
           sparse-checkout: .github/scripts
           persist-credentials: false
-      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
 
       # Toolchains to regenerate lockfiles, only for languages being upgraded.
       # .NET and Java need none: their versions live in .csproj and pom.xml.
       - if: contains(needs.check.outputs.languages, 'go')
-        uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go-sandbox/go.mod
           cache-dependency-path: go-sandbox/go.sum
       - if: contains(needs.check.outputs.languages, 'typescript')
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: typescript-sandbox/.nvmrc
       - if: contains(needs.check.outputs.languages, 'python')
