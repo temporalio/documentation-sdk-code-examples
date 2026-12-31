@@ -124,6 +124,12 @@ public class SchedulesTest {
             assertTrue(description.getSchedule().getState().isLimitedAction());
             assertEquals(10, description.getSchedule().getState().getRemainingActions());
 
+            SchedulesExample.refreshTimeZone(scheduleClient);
+            ScheduleDescription refreshed = SchedulesExample.describe(scheduleClient);
+            assertTrue(refreshed.getInfo().getLastUpdatedAt().isAfter(description.getInfo().getLastUpdatedAt()));
+            assertEquals(description.getSchedule().getSpec(), refreshed.getSchedule().getSpec());
+            assertEquals(description.getSchedule().getState(), refreshed.getSchedule().getState());
+
             SchedulesExample.trigger(scheduleClient);
             SchedulesExample.backfill(scheduleClient);
             // Trigger runs even while the Schedule is paused.

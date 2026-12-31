@@ -37,9 +37,10 @@ import org.junit.jupiter.api.TestMethodOrder;
 // The server enforces the Task Queue rate limit.
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class DownstreamRateLimitingPatternTest {
-  private static final int REQUESTS = 15;
-  // At 5 per second, 15 requests take at least (15 - 5) / 5 = 2 seconds, even if the
-  // server dispatches the first 5 in a burst. At 10 per second they'd take about 1.
+  private static final int REQUESTS = 20;
+  // With a one-second initial burst, 20 requests span about 3 seconds at 5/s
+  // or 1 second at 10/s. The 2-second bound separates those rates while leaving
+  // headroom for dispatch and Activity delivery timing.
   private static final Duration MIN_SPAN = Duration.ofSeconds(2);
 
   private static Process devServer;

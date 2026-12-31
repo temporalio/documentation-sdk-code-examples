@@ -109,6 +109,17 @@ public static class ScheduleClient
         // @@@SNIPEND
     }
 
+    public static async Task RefreshTimeZoneAsync()
+    {
+        // @@@SNIPSTART dotnet-schedules-refresh-time-zone
+        var client = await TemporalClient.ConnectAsync(new("localhost:7233"));
+
+        var handle = client.GetScheduleHandle("my-schedule-id");
+        // Return the Schedule unchanged to apply the current time zone rules.
+        await handle.UpdateAsync(input => new(input.Description.Schedule));
+        // @@@SNIPEND
+    }
+
     public static async Task StartDelayAsync(ITemporalClient client)
     {
         // @@@SNIPSTART dotnet-schedules-start-delay

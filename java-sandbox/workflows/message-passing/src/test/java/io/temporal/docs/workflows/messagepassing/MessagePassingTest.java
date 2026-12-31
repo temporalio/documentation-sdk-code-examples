@@ -21,6 +21,7 @@ import io.temporal.worker.Worker;
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -177,7 +178,10 @@ public class MessagePassingTest {
         workflow.finish();
 
         assertEquals("workflow-result", WorkflowStub.fromTyped(workflow).getResult(String.class));
-        assertTrue(update.isDone());
+        // The Update result arrives on its own long poll, so it can land after the
+        // Workflow result. Wait for it rather than checking isDone(). If the Workflow
+        // had closed without waiting for the handler, the Update would fail here.
+        update.get(10, TimeUnit.SECONDS);
     }
 
     @Test

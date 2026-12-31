@@ -15,6 +15,7 @@ $factory->newWorker('child-workflows')->registerWorkflowTypes(
     ChildWorkflows\StubParentWorkflow::class,
     ChildWorkflows\ExecuteParentWorkflow::class,
     ChildWorkflows\AbandonParentWorkflow::class,
+    ChildWorkflows\CancelableAbandonParentWorkflow::class,
     ChildWorkflows\ChildWorkflow::class,
     ChildWorkflows\LongRunningChildWorkflow::class,
 );
