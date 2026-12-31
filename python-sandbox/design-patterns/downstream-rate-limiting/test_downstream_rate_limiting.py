@@ -17,9 +17,11 @@ from shared import RATE_LIMITED_TASK_QUEUE, WORKFLOW_TASK_QUEUE
 from worker import run_worker
 from workflows import MyWorkflow
 
-REQUESTS = 15
-# At 5 per second, 15 requests take at least (15 - 5) / 5 = 2 seconds, even if the
-# server dispatches the first 5 in a burst. At 10 per second they'd take about 1.
+REQUESTS = 20
+# With an initial burst of up to one second's worth, 20 requests span about 3 seconds
+# at 5 per second or 1 second at 10 per second. The 2-second bound separates those
+# rates with headroom for dispatch timing. With 15 requests the expected span sat on
+# the 2-second bound, and CI measured 1.68 seconds with the correct cap.
 MIN_SPAN = 2.0
 
 
