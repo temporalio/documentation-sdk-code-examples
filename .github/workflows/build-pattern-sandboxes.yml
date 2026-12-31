@@ -1,0 +1,63 @@
+# Builds and verifies the Vercel Sandbox that docs.temporal.io's design-pattern
+# runner forks for each visitor run. See .github/sandbox/build-snapshots.mjs.
+#
+# Pull requests build and verify, then delete the sandbox. Pushes to main also
+# promote it, so the runner only ever forks a sandbox that passed every
+# manifest with the network turned off.
+name: Build design-pattern sandboxes
+
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - "typescript-sandbox/src/design-patterns/**"
+      - "typescript-sandbox/package.json"
+      - "typescript-sandbox/package-lock.json"
+      - ".github/sandbox/**"
+      - ".github/scripts/run-design-pattern.sh"
+      - ".github/workflows/build-pattern-sandboxes.yml"
+  pull_request:
+    paths: *paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Never cancel a run partway: an interrupted build leaves a sandbox to clean up.
+concurrency:
+  group: pattern-sandboxes-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  typescript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: .github/sandbox/package-lock.json
+      - run: npm ci
+        working-directory: .github/sandbox
+      - name: Build and verify the sandbox
+        working-directory: .github/sandbox
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          PROMOTE: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+        run: |
+          # Fork pull requests get no secrets; skip rather than fail.
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::warning::VERCEL_TOKEN isn't available to this run, so the sandbox wasn't built."
+            exit 0
+          fi
+          args=(--language typescript --commit "$COMMIT")
+          if [ "$PROMOTE" = "true" ]; then args+=(--promote); fi
+          node build-snapshots.mjs "${args[@]}"
