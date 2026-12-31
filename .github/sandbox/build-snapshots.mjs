@@ -105,6 +105,17 @@ try {
     timeout: 10 * MINUTE,
   });
   try {
+    // TEMPORARY diagnostics for the offline dev-server failure; remove before merge.
+    await sh(verify, [
+      "set -x",
+      "cat /etc/hosts; cat /etc/resolv.conf || true; getent hosts localhost || echo 'getent: no localhost'",
+      "temporal server start-dev --headless --log-level warn >/tmp/diag-server.log 2>&1 &",
+      "sleep 8",
+      "time temporal operator cluster health --address 127.0.0.1:7233 || true",
+      "time temporal operator cluster health --address localhost:7233 || true",
+      "tail -40 /tmp/diag-server.log",
+      "kill %1 || true; sleep 2",
+    ].join("\n")).catch((err) => console.warn(`diagnostics: ${err.message}`));
     for (const m of manifests) {
       await sh(verify, `cd ${REPO_DIR} && SKIP_SETUP=1 bash .github/scripts/run-design-pattern.sh ${m.path}`);
     }

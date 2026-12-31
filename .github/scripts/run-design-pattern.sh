@@ -35,11 +35,11 @@ with_timeout() {
   if command -v timeout >/dev/null; then timeout "$@"; else shift; "$@"; fi
 }
 
-# Prints the Worker and starter output for debugging, then the failure reason
+# Prints the server, Worker, and starter output for debugging, then the failure reason
 # last so it's what readers see. Samples that fail on purpose (like Saga) put
 # expected stack traces in this output.
 fail() {
-  for f in worker starter; do
+  for f in server worker starter; do
     echo "----- $f output -----"
     cat "$logdir/$f.log" 2>/dev/null || true
   done
